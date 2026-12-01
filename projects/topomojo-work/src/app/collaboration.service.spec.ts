@@ -42,4 +42,37 @@ describe('CollaborationService', () => {
     });
     expect(() => local.applyTransformations(doc, 'remote-user', { start: 0, set: false })).not.toThrow();
   });
+
+  describe('with a concurrent local edit logged', () => {
+    const remote = (line: number, col: number) => ({
+      changes: [{ range: { startLineNumber: line, startColumn: col, endLineNumber: line, endColumn: col }, text: 'Y' }],
+      timestamp: Date.now(), userTimestamps: {}, beginPositions: [{ lineNumber: line, column: col }], beginTime: Date.now(),
+    } as any);
+    const logLocal = (svc: CollaborationService, text: string) => svc.storeTransformationLog([{
+      changes: [{ range: { startLineNumber: 1, startColumn: 1, endLineNumber: 1, endColumn: 1 }, text }],
+      timestamp: Date.now(), userTimestamps: {}, beginPositions: [{ lineNumber: 1, column: 1 } as any], beginTime: Date.now() - 5,
+    } as any], 'local-user-id');
+
+    it('logs the replaced range and the net line change', () => {
+      const svc = new CollaborationService();
+      logLocal(svc, 'a\nb');
+      expect(svc.appliedEditsLog[0].range).toEqual(
+        { startLineNumber: 1, startColumn: 1, endLineNumber: 1, endColumn: 1 } as any);
+      expect(svc.appliedEditsLog[0].lineDelta).toBe(1);
+    });
+
+    it('shifts a remote edit later on the same line by the inserted text', () => {
+      const svc = new CollaborationService();
+      logLocal(svc, 'abc');
+      const [change] = svc.applyTransformations(remote(1, 5), 'remote-user-id', { start: 0, set: false });
+      expect(change.range).toEqual({ startLineNumber: 1, startColumn: 8, endLineNumber: 1, endColumn: 8 } as any);
+    });
+
+    it('moves a remote edit down when a newline was inserted before it', () => {
+      const svc = new CollaborationService();
+      logLocal(svc, 'a\nb');
+      const [change] = svc.applyTransformations(remote(1, 5), 'remote-user-id', { start: 0, set: false });
+      expect(change.range).toEqual({ startLineNumber: 2, startColumn: 6, endLineNumber: 2, endColumn: 6 } as any);
+    });
+  });
 });

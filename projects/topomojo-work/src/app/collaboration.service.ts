@@ -21,17 +21,18 @@ export class CollaborationService {
       .filter(e => e.timestamp > marker)
       .concat(
         batches.flatMap(b =>
-          b.changes.map((c: EditorChange, i: number) => {
+          b.changes.map((c: EditorChange, i: number): AppliedEdit => {
             const lines = c.text?.split(this.editorEol) ?? [''];
             return {
               uid: uid.substr(0, 8),
               timestamp: b.timestamp,
               beginTime: b.beginTime,
               beginPosition: b.beginPositions[i] ?? null,
+              range: this.createRange(c.range),
               newLines: lines.length - 1,
               bottomLineLength: lines[lines.length - 1].length,
-              lineDelta: lines.length - 1 - c.range.endLineNumber - c.range.startLineNumber
-            } as AppliedEdit;
+              lineDelta: lines.length - 1 - (c.range.endLineNumber - c.range.startLineNumber)
+            };
           })
         )
       )
@@ -283,8 +284,8 @@ export interface AppliedEdit {
   uid: string; // shortened uid of editing user
   timestamp: number; // timestamp of edit
   beginTime: number; // time when started typing
-  beginPosition: Position; // editor position when started typing
-  range: Range; // range replaced with text
+  beginPosition: IPosition | null; // editor position when started typing
+  range: IRange; // range replaced with text
   newLines: number; // number of new lines added
   bottomLineLength: number; // length of new content (after any new lines)
   lineDelta: number; // number of net lines added/subtracted
