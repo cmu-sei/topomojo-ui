@@ -231,6 +231,15 @@ export function defaultSelection(): Selection {
   } as unknown as Selection;
 }
 
+/*
+ * Ranges and positions here are often plain objects (built from DTOs or by the
+ * helpers above), not Monaco class instances, so compare them by field instead
+ * of calling Range/Position methods on them.
+ */
+export function isEmptyRange(range: IRange): boolean {
+  return range.startLineNumber === range.endLineNumber && range.startColumn === range.endColumn;
+}
+
 export { Position, Range, Selection, MonacoEditor };
 export type Editor = MonacoEditor.ICodeEditor;
 export type EditorChange =  MonacoEditor.ISingleEditOperation;

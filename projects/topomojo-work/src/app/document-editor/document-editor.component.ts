@@ -9,7 +9,7 @@ import { auditTime, buffer, catchError, debounceTime, filter, map, mergeMap, swi
 import { NgxEditorModel } from 'ngx-monaco-editor-v2';
 import { faCloudUploadAlt, faImages, faFileImage, faSpinner, faLock, faInfoCircle } from '@fortawesome/free-solid-svg-icons';
 import { NotificationService, HubEvent, Actor } from '../notification.service';
-import { CollaborationService, defaultSelection, MonacoEditor, Position, Range, Selection,
+import { CollaborationService, defaultSelection, isEmptyRange, MonacoEditor, Position, Range, Selection,
   Editor, EditorOptions, EditorViewState, EditorChange,
   DocumentChange,  UserTimeMap, RemoteUserData } from '../collaboration.service';
 
@@ -367,7 +367,7 @@ export class DocumentEditorComponent implements OnInit, OnChanges, AfterViewInit
     this.remoteUsers.forEach((user, info) => {
       user.positions.forEach(cursor => {
         const range = cursor.range;
-        const isSelection = !cursor.range.isEmpty();
+        const isSelection = !isEmptyRange(cursor.range);
         // const cursorPosition = cursor.rtl ? range.getStartPosition() : range.getEndPosition();
         // const cursorRange = Range.fromPositions(cursorPosition, cursorPosition);
         const cursorPosition = cursor.rtl
