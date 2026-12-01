@@ -439,8 +439,10 @@ export class DocumentEditorComponent implements OnInit, OnChanges, AfterViewInit
     const tracker = {start: 0, set: false};
 
     let latestTimestamp = 0;
+    const applied: DocumentChange[] = [];
 
-    // Always clear the flag: if it stays set, local edits stop being sent and saved.
+    // A batch that fails to apply must not leave the flag set (local edits would stop
+    // being sent and saved) or drop the batches already applied from the log.
     try {
       changeModel.forEach((dc: DocumentChange) => {
         dc.changes = this.collab.applyTransformations(dc, uid, tracker);
@@ -454,13 +456,18 @@ export class DocumentEditorComponent implements OnInit, OnChanges, AfterViewInit
           this.editor?.setPosition(position);
         }
 
+        applied.push(dc);
         latestTimestamp = dc.timestamp;
       });
-      this.collab.storeTransformationLog(changeModel.flat(), uid);
+    } catch (e) {
+      console.error('Could not apply remote edits', e);
     } finally {
+      this.collab.storeTransformationLog(applied, uid);
+      if (applied.length) {
+        this.userTimestamps[uid.substr(0, 8)] = latestTimestamp;
+      }
       this.applyingRemoteEdits = false;
     }
-    this.userTimestamps[uid.substr(0, 8)] = latestTimestamp;
     // console.log(this.userTimestamps);
   }
 
