@@ -178,7 +178,7 @@ export class CollaborationService {
   toSelectionsDTO(selections: Selection[]): any {
     return selections.map(selection => {
       const selectionDTO: SelectionDTO = this.toRangeDTO(selection) as SelectionDTO;
-      selectionDTO.r = selection.getDirection() === 1; //SelectionDirection.RTL;
+      selectionDTO.r = selection.getDirection?.() === 1; //SelectionDirection.RTL;
       return selectionDTO;
     });
   }
@@ -214,6 +214,21 @@ export class CollaborationService {
     );
   }
 
+}
+
+/**
+ * Monaco is loaded lazily, so a real Selection can't be constructed up front.
+ * This is a stand-in at line 1, column 1 with the members the app calls.
+ */
+export function defaultSelection(): Selection {
+  return {
+    selectionStartLineNumber: 1, selectionStartColumn: 1,
+    positionLineNumber: 1, positionColumn: 1,
+    startLineNumber: 1, startColumn: 1,
+    endLineNumber: 1, endColumn: 1,
+    getDirection: () => 0, // SelectionDirection.LTR
+    getStartPosition: () => ({ lineNumber: 1, column: 1 }),
+  } as unknown as Selection;
 }
 
 export { Position, Range, Selection, MonacoEditor };

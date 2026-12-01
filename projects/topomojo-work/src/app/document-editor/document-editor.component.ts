@@ -9,7 +9,7 @@ import { auditTime, buffer, catchError, debounceTime, filter, map, mergeMap, swi
 import { NgxEditorModel } from 'ngx-monaco-editor-v2';
 import { faCloudUploadAlt, faImages, faFileImage, faSpinner, faLock, faInfoCircle } from '@fortawesome/free-solid-svg-icons';
 import { NotificationService, HubEvent, Actor } from '../notification.service';
-import { CollaborationService, MonacoEditor, Position, Range, Selection,
+import { CollaborationService, defaultSelection, MonacoEditor, Position, Range, Selection,
   Editor, EditorOptions, EditorViewState, EditorChange,
   DocumentChange,  UserTimeMap, RemoteUserData } from '../collaboration.service';
 
@@ -63,7 +63,7 @@ export class DocumentEditorComponent implements OnInit, OnChanges, AfterViewInit
   private userTimestamps: UserTimeMap = {};
   private timeLastSaved = 0;
   private selections$ = new BehaviorSubject<Selection[]>([
-    { selectionStartLineNumber: 1, selectionStartColumn: 1, positionLineNumber: 1, positionColumn: 1} as Selection
+    defaultSelection()
   ]);
   private edits$ = new Subject<DocumentChange>();
   private editorWriteable$ = new Subject<boolean>();
@@ -199,7 +199,7 @@ export class DocumentEditorComponent implements OnInit, OnChanges, AfterViewInit
 
   insertImage(text: string): void {
     text = `\n${text}\n\n`;
-    const range = this.editor.getSelection() || { selectionStartLineNumber: 1, selectionStartColumn: 1, positionLineNumber: 1, positionColumn: 1} as Selection // new Selection(1, 1, 1, 1);
+    const range = this.editor.getSelection() || defaultSelection() // new Selection(1, 1, 1, 1);
     this.editor.executeEdits('image-manager', [{range, text, forceMoveMarkers: true}], );
     this.editor.focus();
   }
@@ -335,7 +335,7 @@ export class DocumentEditorComponent implements OnInit, OnChanges, AfterViewInit
 
   private emitCursorSelections(selections?: Selection[]): void {
     this.selections$.next(
-      selections || [ { selectionStartLineNumber: 1, selectionStartColumn: 1, positionLineNumber: 1, positionColumn: 1} as Selection ]
+      selections || [ defaultSelection() ]
     );
   }
 
