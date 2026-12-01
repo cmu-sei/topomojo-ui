@@ -2,7 +2,7 @@
 // Released under a 3 Clause BSD-style license. See LICENSE.md in the project root.
 
 import { Injectable } from '@angular/core';
-import type { Position, IRange, Range, Selection, editor as MonacoEditor } from 'monaco-editor';
+import type { Position, IPosition, IRange, Range, Selection, editor as MonacoEditor } from 'monaco-editor';
 
 @Injectable({
   providedIn: 'root'
@@ -52,11 +52,11 @@ export class CollaborationService {
     doc.changes.forEach((externalChange, index) => {
       let externalRange = this.createRange(externalChange.range);
       tracker.set = false;
-      const incomingBeginPosition = doc.beginPositions[index] ?? externalRange.getStartPosition();
+      const incomingBeginPosition = doc.beginPositions[index] ?? startOf(externalRange);
 
       for (let i = tracker.start; i < this.appliedEditsLog.length; i++) {
         const appliedEdit = this.appliedEditsLog[i];
-        const appliedBeginPosition = appliedEdit.beginPosition ?? appliedEdit.range?.getStartPosition();
+        const appliedBeginPosition = appliedEdit.beginPosition ?? startOf(appliedEdit.range);
         const lastHeardFromUser = doc.userTimestamps[appliedEdit.uid] ?? 0;
         // Transform if previous edit not from same user & happened after last received update from that user
         if (!uid.startsWith(appliedEdit.uid) && appliedEdit.timestamp > lastHeardFromUser) {
@@ -74,7 +74,7 @@ export class CollaborationService {
             // Case 1: added content with newline on the same line before incoming change
             if (
               appliedEdit.range.startLineNumber === externalRange.startLineNumber &&
-              appliedEdit.range.getEndPosition().isBeforeOrEqual(externalRange.getStartPosition())
+              isBeforeOrEqual(endOf(appliedEdit.range), startOf(externalRange))
             ) {
               externalRange = this.shiftRange(
                 externalRange,
@@ -91,7 +91,7 @@ export class CollaborationService {
               externalRange = this.shiftRange(externalRange, appliedEdit.lineDelta, colDelta);
 
               // Case 3: normal line add/remove *not* affecting same line as incoming change
-            } else if (appliedEdit.range.getStartPosition().isBeforeOrEqual(externalRange.getStartPosition())) {
+            } else if (isBeforeOrEqual(startOf(appliedEdit.range), startOf(externalRange))) {
               externalRange = this.shiftRange(externalRange, appliedEdit.lineDelta, 0);
             }
 
@@ -99,9 +99,9 @@ export class CollaborationService {
           } else if (appliedEdit.range.startLineNumber === externalRange.startLineNumber) {
 
             // Case 4: column where began typing is before incoming or equal but timestamp before
-            if (appliedBeginPosition.isBefore(incomingBeginPosition) ||
+            if (isBefore(appliedBeginPosition, incomingBeginPosition) ||
               (
-                appliedBeginPosition.equals(incomingBeginPosition) &&
+                positionsEqual(appliedBeginPosition, incomingBeginPosition) &&
                 appliedEdit.beginTime < incomingBeginTime
               )
             ) {
@@ -238,6 +238,26 @@ export function defaultSelection(): Selection {
  */
 export function isEmptyRange(range: IRange): boolean {
   return range.startLineNumber === range.endLineNumber && range.startColumn === range.endColumn;
+}
+
+export function startOf(range: IRange): IPosition {
+  return { lineNumber: range.startLineNumber, column: range.startColumn };
+}
+
+export function endOf(range: IRange): IPosition {
+  return { lineNumber: range.endLineNumber, column: range.endColumn };
+}
+
+export function positionsEqual(a: IPosition, b: IPosition): boolean {
+  return a.lineNumber === b.lineNumber && a.column === b.column;
+}
+
+export function isBefore(a: IPosition, b: IPosition): boolean {
+  return a.lineNumber < b.lineNumber || (a.lineNumber === b.lineNumber && a.column < b.column);
+}
+
+export function isBeforeOrEqual(a: IPosition, b: IPosition): boolean {
+  return isBefore(a, b) || positionsEqual(a, b);
 }
 
 export { Position, Range, Selection, MonacoEditor };

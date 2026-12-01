@@ -440,22 +440,26 @@ export class DocumentEditorComponent implements OnInit, OnChanges, AfterViewInit
 
     let latestTimestamp = 0;
 
-    changeModel.forEach((dc: DocumentChange) => {
-      dc.changes = this.collab.applyTransformations(dc, uid, tracker);
-      const position = this.editor.getPosition();
-      const shouldPreserveCursor = this.shouldPreserveCursor(dc.changes, position);
+    // Always clear the flag: if it stays set, local edits stop being sent and saved.
+    try {
+      changeModel.forEach((dc: DocumentChange) => {
+        dc.changes = this.collab.applyTransformations(dc, uid, tracker);
+        const position = this.editor.getPosition();
+        const shouldPreserveCursor = this.shouldPreserveCursor(dc.changes, position);
 
-      // TODO: can use returned undo operations to store/modify so undo stack works with remote editors
-      this.editor?.getModel()?.applyEdits(dc.changes);
+        // TODO: can use returned undo operations to store/modify so undo stack works with remote editors
+        this.editor?.getModel()?.applyEdits(dc.changes);
 
-      if (position && shouldPreserveCursor) {
-        this.editor?.setPosition(position);
-      }
+        if (position && shouldPreserveCursor) {
+          this.editor?.setPosition(position);
+        }
 
-      latestTimestamp = dc.timestamp;
-    });
-    this.collab.storeTransformationLog(changeModel.flat(), uid);
-    this.applyingRemoteEdits = false;
+        latestTimestamp = dc.timestamp;
+      });
+      this.collab.storeTransformationLog(changeModel.flat(), uid);
+    } finally {
+      this.applyingRemoteEdits = false;
+    }
     this.userTimestamps[uid.substr(0, 8)] = latestTimestamp;
     // console.log(this.userTimestamps);
   }
