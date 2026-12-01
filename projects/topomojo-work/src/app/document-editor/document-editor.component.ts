@@ -413,7 +413,7 @@ export class DocumentEditorComponent implements OnInit, OnChanges, AfterViewInit
   }
 
   private comparePosition(a: Position, b: Position) : number {
-    return (a.lineNumber|1) * 100_000 + (a.column|1) - (b.lineNumber|1) * 100_000 + (b.column|1);
+    return (a.lineNumber - b.lineNumber) * 100_000 + (a.column - b.column);
   }
 
   private startEdit(timestamp: number): void {
