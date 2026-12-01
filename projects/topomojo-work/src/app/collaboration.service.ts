@@ -46,18 +46,17 @@ export class CollaborationService {
   }
 
   /* Go through all applied edits, filtering by user and timestamp, and transform
-    the range/position of incoming changes with calculated offsets */
+    the range/position of incoming changes against each one */
   applyTransformations(doc: DocumentChange, uid: string, tracker: any): EditorChange[] {
     const result: EditorChange[] = [];
     const incomingBeginTime =  doc.beginTime;
     doc.changes.forEach((externalChange, index) => {
-      let externalRange = this.createRange(externalChange.range);
+      let externalRange: IRange = this.createRange(externalChange.range);
       tracker.set = false;
       const incomingBeginPosition = doc.beginPositions[index] ?? startOf(externalRange);
 
       for (let i = tracker.start; i < this.appliedEditsLog.length; i++) {
         const appliedEdit = this.appliedEditsLog[i];
-        const appliedBeginPosition = appliedEdit.beginPosition ?? startOf(appliedEdit.range);
         const lastHeardFromUser = doc.userTimestamps[appliedEdit.uid] ?? 0;
         // Transform if previous edit not from same user & happened after last received update from that user
         if (!uid.startsWith(appliedEdit.uid) && appliedEdit.timestamp > lastHeardFromUser) {
@@ -67,53 +66,23 @@ export class CollaborationService {
             tracker.start = i; // optimization to avoid repeatedly looping through same old/irrelevant logged edits
           }
 
-          if (
-            appliedEdit.lineDelta !== 0 ||
-            appliedEdit.range.endLineNumber > appliedEdit.range.startLineNumber
-          ) { // Line number change/modified multiple lines
+          // Both users inserted at the same spot: whoever began typing first (by position, then time) goes first.
+          const appliedBeginPosition = appliedEdit.beginPosition ?? startOf(appliedEdit.range);
+          const appliedGoesFirst = isBefore(appliedBeginPosition, incomingBeginPosition) || (
+            positionsEqual(appliedBeginPosition, incomingBeginPosition) &&
+            appliedEdit.beginTime < incomingBeginTime
+          );
 
-            // Case 1: added content with newline on the same line before incoming change
-            if (
-              appliedEdit.range.startLineNumber === externalRange.startLineNumber &&
-              isBeforeOrEqual(endOf(appliedEdit.range), startOf(externalRange))
-            ) {
-              externalRange = this.shiftRange(
-                externalRange,
-                appliedEdit.lineDelta,
-                appliedEdit.bottomLineLength - (appliedEdit.range.startColumn - 1)
-              );
-
-              // Case 2: selection replaced all text before incoming on current line and modified lines before
-            } else if (appliedEdit.range.endLineNumber === externalRange.startLineNumber) {
-              const colsReplaced = (appliedEdit.newLines > 0)
-                ? appliedEdit.range.endColumn - 1
-                : appliedEdit.range.endColumn - appliedEdit.range.startColumn;
-              const colDelta = appliedEdit.bottomLineLength - colsReplaced;
-              externalRange = this.shiftRange(externalRange, appliedEdit.lineDelta, colDelta);
-
-              // Case 3: normal line add/remove *not* affecting same line as incoming change
-            } else if (isBeforeOrEqual(startOf(appliedEdit.range), startOf(externalRange))) {
-              externalRange = this.shiftRange(externalRange, appliedEdit.lineDelta, 0);
-            }
-
-            // Same line, but not multi-line
-          } else if (appliedEdit.range.startLineNumber === externalRange.startLineNumber) {
-
-            // Case 4: column where began typing is before incoming or equal but timestamp before
-            if (isBefore(appliedBeginPosition, incomingBeginPosition) ||
-              (
-                positionsEqual(appliedBeginPosition, incomingBeginPosition) &&
-                appliedEdit.beginTime < incomingBeginTime
-              )
-            ) {
-              const colDelta = (appliedEdit.bottomLineLength - (appliedEdit.range.endColumn - appliedEdit.range.startColumn));
-              externalRange = this.shiftRange(externalRange, 0, colDelta);
-            }
-          }
+          const start = transformPosition(startOf(externalRange), appliedEdit, appliedGoesFirst);
+          const end = transformPosition(endOf(externalRange), appliedEdit, appliedGoesFirst);
+          externalRange = {
+            startLineNumber: start.lineNumber,
+            startColumn: start.column,
+            endLineNumber: end.lineNumber,
+            endColumn: end.column
+          };
 
           // TODO: When ranges intersecting: unpredictable, more complicated conflicts need resolving
-          // if (Range.areIntersecting(appliedEdit.range, incomingRange)) { }
-          // if (Range.strictContainsRange(appliedEdit.range, incomingRange)) { }
         }
       }
       result.push({
@@ -124,15 +93,6 @@ export class CollaborationService {
     });
 
     return result;
-  }
-
-  shiftRange(range: Range, lineDelta: number, colDelta: number): Range {
-    return {
-      startLineNumber: range.startLineNumber + lineDelta,
-      startColumn: range.startColumn + colDelta,
-      endLineNumber: range.endLineNumber + lineDelta,
-      endColumn: range.endColumn + colDelta
-    } as Range;
   }
 
   createRange(range: IRange): Range {
@@ -257,8 +217,34 @@ export function isBefore(a: IPosition, b: IPosition): boolean {
   return a.lineNumber < b.lineNumber || (a.lineNumber === b.lineNumber && a.column < b.column);
 }
 
-export function isBeforeOrEqual(a: IPosition, b: IPosition): boolean {
-  return isBefore(a, b) || positionsEqual(a, b);
+/*
+ * Where a position in the document before an applied edit ends up after it.
+ * The edit replaced appliedEdit.range with text of newLines line breaks and a
+ * last line bottomLineLength long. A position inside the replaced range moves to
+ * its start. At an insertion point, the position moves past the inserted text
+ * only when the applied edit goes first.
+ */
+export function transformPosition(position: IPosition, appliedEdit: AppliedEdit, appliedGoesFirst: boolean): IPosition {
+  const replacedStart = startOf(appliedEdit.range);
+  const replacedEnd = endOf(appliedEdit.range);
+
+  if (isBefore(position, replacedStart)) { return position; }
+  if (positionsEqual(position, replacedStart) && !(isEmptyRange(appliedEdit.range) && appliedGoesFirst)) {
+    return position;
+  }
+  if (isBefore(position, replacedEnd)) { return replacedStart; }
+
+  if (position.lineNumber === replacedEnd.lineNumber) {
+    const insertedEndColumn = appliedEdit.newLines > 0
+      ? appliedEdit.bottomLineLength + 1
+      : replacedStart.column + appliedEdit.bottomLineLength;
+    return {
+      lineNumber: replacedStart.lineNumber + appliedEdit.newLines,
+      column: insertedEndColumn + (position.column - replacedEnd.column)
+    };
+  }
+
+  return { lineNumber: position.lineNumber + appliedEdit.lineDelta, column: position.column };
 }
 
 export { Position, Range, Selection, MonacoEditor };
