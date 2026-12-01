@@ -104,7 +104,7 @@ export class NotificationService {
 
     connection.on('presenceEvent', (event: HubEvent) => {
       if (event.action === 'PRESENCE.ARRIVED') {
-          connection.invoke('Greet', this.hubState.id);
+          this.send('Greet', this.hubState.id);
       }
       this.presenceEvents.next(event);
       this.updatePresence(event);
@@ -192,11 +192,18 @@ export class NotificationService {
   }
 
   cursorChanged(lines: any): void {
-    this.connection.invoke('CursorChanged', this.hubState.id, lines);
+    this.send('CursorChanged', this.hubState.id, lines);
   }
 
   edited(changes: any): void {
-    this.connection.invoke('Edited', this.hubState.id, changes);
+    this.send('Edited', this.hubState.id, changes);
+  }
+
+  // Fire-and-forget hub calls: skip them while disconnected and log a failed send
+  // instead of leaving an unhandled promise rejection.
+  private send(method: string, ...args: any[]): void {
+    if (this.connection.state !== HubConnectionState.Connected) { return; }
+    this.connection.invoke(method, ...args).catch(e => console.log(e));
   }
 
 }
