@@ -24,12 +24,12 @@ describe('NotificationService hub sends', () => {
   it('catches a rejected send', async () => {
     const rejected = Promise.reject(new Error('Cannot send data'));
     const invoke = jasmine.createSpy('invoke').and.returnValue(rejected);
-    spyOn(console, 'log');
+    spyOn(console, 'error');
     const svc = withConnection(HubConnectionState.Connected, invoke);
     svc.cursorChanged([{ s: { l: 1, c: 1 } }]);
     expect(invoke).toHaveBeenCalledWith('CursorChanged', 'ws1', [{ s: { l: 1, c: 1 } }]);
     await rejected.catch(() => undefined);
     await Promise.resolve();
-    expect(console.log).toHaveBeenCalled();
+    expect(console.error).toHaveBeenCalled();
   });
 });

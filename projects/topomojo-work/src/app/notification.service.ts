@@ -203,7 +203,7 @@ export class NotificationService {
   // instead of leaving an unhandled promise rejection.
   private send(method: string, ...args: any[]): void {
     if (this.connection.state !== HubConnectionState.Connected) { return; }
-    this.connection.invoke(method, ...args).catch(e => console.log(e));
+    this.connection.invoke(method, ...args).catch(e => console.error(e));
   }
 
 }
