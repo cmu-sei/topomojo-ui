@@ -68,6 +68,27 @@ describe('CollaborationService', () => {
       expect(change.range).toEqual({ startLineNumber: 1, startColumn: 8, endLineNumber: 1, endColumn: 8 } as any);
     });
 
+    it('moves a remote edit up when lines before it were deleted', () => {
+      const svc = new CollaborationService();
+      svc.storeTransformationLog([{
+        changes: [{ range: { startLineNumber: 1, startColumn: 1, endLineNumber: 3, endColumn: 1 }, text: '' }],
+        timestamp: Date.now(), userTimestamps: {}, beginPositions: [{ lineNumber: 1, column: 1 } as any], beginTime: Date.now() - 5,
+      } as any], 'local-user-id');
+      expect(svc.appliedEditsLog[0].lineDelta).toBe(-2);
+      const [change] = svc.applyTransformations(remote(5, 3), 'remote-user-id', { start: 0, set: false });
+      expect(change.range).toEqual({ startLineNumber: 3, startColumn: 3, endLineNumber: 3, endColumn: 3 } as any);
+    });
+
+    it('shifts a remote edit left when text before it on the line was replaced by shorter text', () => {
+      const svc = new CollaborationService();
+      svc.storeTransformationLog([{
+        changes: [{ range: { startLineNumber: 1, startColumn: 1, endLineNumber: 1, endColumn: 4 }, text: 'Z' }],
+        timestamp: Date.now(), userTimestamps: {}, beginPositions: [{ lineNumber: 1, column: 1 } as any], beginTime: Date.now() - 5,
+      } as any], 'local-user-id');
+      const [change] = svc.applyTransformations(remote(1, 6), 'remote-user-id', { start: 0, set: false });
+      expect(change.range).toEqual({ startLineNumber: 1, startColumn: 4, endLineNumber: 1, endColumn: 4 } as any);
+    });
+
     it('moves a remote edit down when a newline was inserted before it', () => {
       const svc = new CollaborationService();
       logLocal(svc, 'a\nb');
