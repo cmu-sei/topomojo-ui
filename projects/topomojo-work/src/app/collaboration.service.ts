@@ -66,15 +66,20 @@ export class CollaborationService {
             tracker.start = i; // optimization to avoid repeatedly looping through same old/irrelevant logged edits
           }
 
-          // Both users inserted at the same spot: whoever began typing first (by position, then time) goes first.
+          // Both users inserted at the same spot: whoever began typing first (by position, then
+          // time, then user id so both sides agree) goes first. A range being replaced never
+          // takes in an insert at either edge: its start moves past it and its end stays before it.
           const appliedBeginPosition = appliedEdit.beginPosition ?? startOf(appliedEdit.range);
+          const sameBegin = positionsEqual(appliedBeginPosition, incomingBeginPosition);
           const appliedGoesFirst = isBefore(appliedBeginPosition, incomingBeginPosition) || (
-            positionsEqual(appliedBeginPosition, incomingBeginPosition) &&
-            appliedEdit.beginTime < incomingBeginTime
+            sameBegin && appliedEdit.beginTime < incomingBeginTime
+          ) || (
+            sameBegin && appliedEdit.beginTime === incomingBeginTime && appliedEdit.uid < uid.substr(0, 8)
           );
+          const incomingIsInsert = isEmptyRange(externalRange);
 
-          const start = transformPosition(startOf(externalRange), appliedEdit, appliedGoesFirst);
-          const end = transformPosition(endOf(externalRange), appliedEdit, appliedGoesFirst);
+          const start = transformPosition(startOf(externalRange), appliedEdit, incomingIsInsert ? appliedGoesFirst : true);
+          const end = transformPosition(endOf(externalRange), appliedEdit, incomingIsInsert ? appliedGoesFirst : false);
           externalRange = {
             startLineNumber: start.lineNumber,
             startColumn: start.column,
@@ -222,14 +227,14 @@ export function isBefore(a: IPosition, b: IPosition): boolean {
  * The edit replaced appliedEdit.range with text of newLines line breaks and a
  * last line bottomLineLength long. A position inside the replaced range moves to
  * its start. At an insertion point, the position moves past the inserted text
- * only when the applied edit goes first.
+ * only when moveAfterInsert is set.
  */
-export function transformPosition(position: IPosition, appliedEdit: AppliedEdit, appliedGoesFirst: boolean): IPosition {
+export function transformPosition(position: IPosition, appliedEdit: AppliedEdit, moveAfterInsert: boolean): IPosition {
   const replacedStart = startOf(appliedEdit.range);
   const replacedEnd = endOf(appliedEdit.range);
 
   if (isBefore(position, replacedStart)) { return position; }
-  if (positionsEqual(position, replacedStart) && !(isEmptyRange(appliedEdit.range) && appliedGoesFirst)) {
+  if (positionsEqual(position, replacedStart) && !(isEmptyRange(appliedEdit.range) && moveAfterInsert)) {
     return position;
   }
   if (isBefore(position, replacedEnd)) { return replacedStart; }

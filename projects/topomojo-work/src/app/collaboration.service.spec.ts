@@ -142,5 +142,40 @@ describe('CollaborationService', () => {
       logAt(second, at(1, 3), 'ab', Date.now() + 1000);
       expect(transform(second, remote(1, 3))).toEqual(at(1, 3));
     });
+    // Applies one user's edit to a one-line document, then the other's edit transformed against it.
+    const converge = (text: string, local: { r: any, t: string, begin: number, uid: string },
+      incoming: { r: any, t: string, begin: number, uid: string }) => {
+      const apply = (doc: string, r: any, t: string) => doc.slice(0, r.startColumn - 1) + t + doc.slice(r.endColumn - 1);
+      const svc = new CollaborationService();
+      svc.storeTransformationLog([{
+        changes: [{ range: local.r, text: local.t }], timestamp: Date.now(), userTimestamps: {},
+        beginPositions: [{ lineNumber: 1, column: local.r.startColumn } as any], beginTime: local.begin,
+      } as any], local.uid);
+      const [change] = svc.applyTransformations({
+        changes: [{ range: incoming.r, text: incoming.t }], timestamp: Date.now(), userTimestamps: {},
+        beginPositions: [{ lineNumber: 1, column: incoming.r.startColumn } as any], beginTime: incoming.begin,
+      } as any, incoming.uid, { start: 0, set: false });
+      return apply(apply(text, local.r, local.t), change.range, change.text as string);
+    };
+    const bothSides = (text: string, a: any, b: any) => [converge(text, a, b), converge(text, b, a)];
+
+    it('converges when one user types where the other backspaces', () => {
+      const a = { r: at(1, 3), t: 'X', begin: 100, uid: 'aaaaaaaa-1' };
+      const b = { r: at(1, 2, 1, 3), t: '', begin: 200, uid: 'bbbbbbbb-1' };
+      expect(bothSides('abcd', a, b)).toEqual(['aXcd', 'aXcd']);
+    });
+
+    it('converges when one user types at the start of a range the other replaces', () => {
+      const local = { r: at(1, 5), t: 'X', begin: 200, uid: 'aaaaaaaa-1' };
+      const remote = { r: at(1, 5, 1, 9), t: 'R', begin: 100, uid: 'bbbbbbbb-1' };
+      expect(bothSides('0123456789', local, remote)).toEqual(['0123XR89', '0123XR89']);
+    });
+
+    it('converges when two users insert at the same spot at the same moment', () => {
+      const a = { r: at(1, 3), t: 'X', begin: 100, uid: 'aaaaaaaa-1' };
+      const b = { r: at(1, 3), t: 'Y', begin: 100, uid: 'bbbbbbbb-1' };
+      const [one, two] = bothSides('abcd', a, b);
+      expect(one).toEqual(two);
+    });
   });
 });
