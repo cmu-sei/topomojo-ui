@@ -9,7 +9,7 @@ import { auditTime, buffer, catchError, debounceTime, filter, map, mergeMap, swi
 import { NgxEditorModel } from 'ngx-monaco-editor-v2';
 import { faCloudUploadAlt, faImages, faFileImage, faSpinner, faLock, faInfoCircle } from '@fortawesome/free-solid-svg-icons';
 import { NotificationService, HubEvent, Actor } from '../notification.service';
-import { CollaborationService, MonacoEditor, Position, Range, Selection,
+import { CollaborationService, defaultSelection, isEmptyRange, MonacoEditor, Position, Range, Selection,
   Editor, EditorOptions, EditorViewState, EditorChange,
   DocumentChange,  UserTimeMap, RemoteUserData } from '../collaboration.service';
 
@@ -63,7 +63,7 @@ export class DocumentEditorComponent implements OnInit, OnChanges, AfterViewInit
   private userTimestamps: UserTimeMap = {};
   private timeLastSaved = 0;
   private selections$ = new BehaviorSubject<Selection[]>([
-    { selectionStartLineNumber: 1, selectionStartColumn: 1, positionLineNumber: 1, positionColumn: 1} as Selection
+    defaultSelection()
   ]);
   private edits$ = new Subject<DocumentChange>();
   private editorWriteable$ = new Subject<boolean>();
@@ -199,7 +199,7 @@ export class DocumentEditorComponent implements OnInit, OnChanges, AfterViewInit
 
   insertImage(text: string): void {
     text = `\n${text}\n\n`;
-    const range = this.editor.getSelection() || { selectionStartLineNumber: 1, selectionStartColumn: 1, positionLineNumber: 1, positionColumn: 1} as Selection // new Selection(1, 1, 1, 1);
+    const range = this.editor.getSelection() || defaultSelection() // new Selection(1, 1, 1, 1);
     this.editor.executeEdits('image-manager', [{range, text, forceMoveMarkers: true}], );
     this.editor.focus();
   }
@@ -335,7 +335,7 @@ export class DocumentEditorComponent implements OnInit, OnChanges, AfterViewInit
 
   private emitCursorSelections(selections?: Selection[]): void {
     this.selections$.next(
-      selections || [ { selectionStartLineNumber: 1, selectionStartColumn: 1, positionLineNumber: 1, positionColumn: 1} as Selection ]
+      selections || [ defaultSelection() ]
     );
   }
 
@@ -367,7 +367,7 @@ export class DocumentEditorComponent implements OnInit, OnChanges, AfterViewInit
     this.remoteUsers.forEach((user, info) => {
       user.positions.forEach(cursor => {
         const range = cursor.range;
-        const isSelection = !cursor.range.isEmpty();
+        const isSelection = !isEmptyRange(cursor.range);
         // const cursorPosition = cursor.rtl ? range.getStartPosition() : range.getEndPosition();
         // const cursorRange = Range.fromPositions(cursorPosition, cursorPosition);
         const cursorPosition = cursor.rtl
@@ -413,7 +413,7 @@ export class DocumentEditorComponent implements OnInit, OnChanges, AfterViewInit
   }
 
   private comparePosition(a: Position, b: Position) : number {
-    return (a.lineNumber|1) * 100_000 + (a.column|1) - (b.lineNumber|1) * 100_000 + (b.column|1);
+    return a.lineNumber !== b.lineNumber ? a.lineNumber - b.lineNumber : a.column - b.column;
   }
 
   private startEdit(timestamp: number): void {
@@ -439,24 +439,35 @@ export class DocumentEditorComponent implements OnInit, OnChanges, AfterViewInit
     const tracker = {start: 0, set: false};
 
     let latestTimestamp = 0;
+    const applied: DocumentChange[] = [];
 
-    changeModel.forEach((dc: DocumentChange) => {
-      dc.changes = this.collab.applyTransformations(dc, uid, tracker);
-      const position = this.editor.getPosition();
-      const shouldPreserveCursor = this.shouldPreserveCursor(dc.changes, position);
+    // A batch that fails to apply must not leave the flag set (local edits would stop
+    // being sent and saved) or drop the batches already applied from the log.
+    try {
+      changeModel.forEach((dc: DocumentChange) => {
+        dc.changes = this.collab.applyTransformations(dc, uid, tracker);
+        const position = this.editor.getPosition();
+        const shouldPreserveCursor = this.shouldPreserveCursor(dc.changes, position);
 
-      // TODO: can use returned undo operations to store/modify so undo stack works with remote editors
-      this.editor?.getModel()?.applyEdits(dc.changes);
+        // TODO: can use returned undo operations to store/modify so undo stack works with remote editors
+        this.editor?.getModel()?.applyEdits(dc.changes);
 
-      if (position && shouldPreserveCursor) {
-        this.editor?.setPosition(position);
+        if (position && shouldPreserveCursor) {
+          this.editor?.setPosition(position);
+        }
+
+        applied.push(dc);
+        latestTimestamp = dc.timestamp;
+      });
+    } catch (e) {
+      console.error('Could not apply remote edits', e);
+    } finally {
+      this.collab.storeTransformationLog(applied, uid);
+      if (applied.length) {
+        this.userTimestamps[uid.substr(0, 8)] = latestTimestamp;
       }
-
-      latestTimestamp = dc.timestamp;
-    });
-    this.collab.storeTransformationLog(changeModel.flat(), uid);
-    this.applyingRemoteEdits = false;
-    this.userTimestamps[uid.substr(0, 8)] = latestTimestamp;
+      this.applyingRemoteEdits = false;
+    }
     // console.log(this.userTimestamps);
   }
 
