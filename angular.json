@@ -134,10 +134,10 @@
               "html"
             ],
             "coverageThresholds": {
-              "statements": 0,
-              "branches": 0,
-              "functions": 0,
-              "lines": 0
+              "statements": 96,
+              "branches": 89,
+              "functions": 96,
+              "lines": 97
             }
           },
           "configurations": {
@@ -250,10 +250,10 @@
               "html"
             ],
             "coverageThresholds": {
-              "statements": 0,
-              "branches": 0,
-              "functions": 0,
-              "lines": 0
+              "statements": 99,
+              "branches": 94,
+              "functions": 99,
+              "lines": 99
             }
           },
           "configurations": {
