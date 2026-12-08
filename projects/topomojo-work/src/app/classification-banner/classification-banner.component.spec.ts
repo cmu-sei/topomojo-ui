@@ -1,12 +1,13 @@
 // Copyright 2026 Carnegie Mellon University.
 // Released under a 3 Clause BSD-style license. See LICENSE.md in the project root.
 
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { DOCUMENT } from '@angular/common';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ComnHeaderBarComponent, ComnHeaderBarSettings } from '@cmusei/crucible-common/header-bar';
-import { BehaviorSubject } from 'rxjs';
+import { ReplaySubject } from 'rxjs';
 import { ConfigService, Settings } from '../config.service';
+import { renderComponent } from '../test-utils/render-component';
+import { fakeResizeObserver } from '../test-utils/resize-observer';
 import { BANNER_HEIGHT_PROPERTY, ClassificationBannerComponent } from './classification-banner.component';
 
 const sharedSettings: ComnHeaderBarSettings = {
@@ -24,44 +25,48 @@ function settingsWith(headerBar?: Partial<ComnHeaderBarSettings>): Settings {
   return { oidc: {} as Settings['oidc'], HeaderBarSettings: headerBar };
 }
 
-// The library covers its own defaults; these cover TopoMojo's wiring.
+// The library covers its own defaults; these cover TopoMojo's wiring, with the real header bar.
 describe('ClassificationBannerComponent', () => {
-  let settings$: BehaviorSubject<Settings>;
-  let fixture: ComponentFixture<ClassificationBannerComponent>;
+  let settings$: ReplaySubject<Settings>;
 
-  // Karma runs specs in an iframe, where the library hides the banner, so its component gets a
-  // document whose window is (or isn't) framed.
-  function create(framed = false): HTMLElement {
+  // jsdom's window is not framed, so only the framed case substitutes the document the library reads.
+  async function create(framed = false) {
+    const config = { settings$ } satisfies Pick<ConfigService, 'settings$'>;
     const view = { self: {}, top: {} };
     if (!framed) {
       view.top = view.self;
     }
-    TestBed.configureTestingModule({
-      imports: [ClassificationBannerComponent],
-      providers: [{ provide: ConfigService, useValue: { settings$ } }]
+    const result = await renderComponent(ClassificationBannerComponent, {
+      providers: [{ provide: ConfigService, useValue: config }],
+      configureTestBed: (tb) => {
+        if (framed) {
+          tb.overrideComponent(ComnHeaderBarComponent, {
+            add: { providers: [{ provide: DOCUMENT, useValue: { defaultView: view } }] }
+          });
+        }
+      },
     });
-    TestBed.overrideComponent(ComnHeaderBarComponent, {
-      add: { providers: [{ provide: DOCUMENT, useValue: { defaultView: view } }] }
-    });
-    fixture = TestBed.createComponent(ClassificationBannerComponent);
-    fixture.detectChanges();
-    return fixture.nativeElement;
-  }
-
-  function nextResize(): Promise<void> {
-    return new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve)));
+    return { ...result, host: result.fixture.nativeElement as HTMLElement };
   }
 
   beforeEach(() => {
-    settings$ = new BehaviorSubject<Settings>(settingsWith(sharedSettings));
+    settings$ = new ReplaySubject<Settings>(1);
+    settings$.next(settingsWith(sharedSettings));
   });
 
   afterEach(() => {
     document.documentElement.style.removeProperty(BANNER_HEIGHT_PROPERTY);
   });
 
-  it('renders the library banner from HeaderBarSettings', () => {
-    const bar = create().querySelector<HTMLElement>('comn-header-bar .message-bar');
+  /**
+   * Verifies: the library banner renders TopoMojo's HeaderBarSettings: background color, both lines of text, and
+   * their font size and color.
+   * Interacts with: the real ComnHeaderBarComponent, a ConfigService stub's settings$.
+   * Data: an enabled banner with classification and message text.
+   */
+  it('renders the library banner from HeaderBarSettings', async () => {
+    const { host } = await create();
+    const bar = host.querySelector<HTMLElement>('comn-header-bar .message-bar');
     const lines = bar?.querySelectorAll<HTMLElement>(':scope > div') ?? [];
 
     expect(bar?.style.backgroundColor).toBe('rgb(0, 122, 51)');
@@ -72,17 +77,34 @@ describe('ClassificationBannerComponent', () => {
     expect(lines[1].style.color).toBe('rgb(255, 255, 0)');
   });
 
-  it('renders nothing when the setting is absent', () => {
+  /**
+   * Verifies: settings without a HeaderBarSettings block render no banner.
+   * Interacts with: the real ComnHeaderBarComponent, a ConfigService stub's settings$.
+   * Data: settings with HeaderBarSettings undefined.
+   */
+  it('renders nothing when the setting is absent', async () => {
     settings$.next(settingsWith(undefined));
-    expect(create().querySelector('.message-bar')).toBeNull();
+    const { host } = await create();
+    expect(host.querySelector('.message-bar')).toBeNull();
   });
 
-  it('renders nothing inside a frame', () => {
-    expect(create(true).querySelector('.message-bar')).toBeNull();
+  /**
+   * Verifies: inside a frame the banner is left to the parent page.
+   * Interacts with: the real ComnHeaderBarComponent with a document whose window is framed.
+   * Data: the enabled banner settings.
+   */
+  it('renders nothing inside a frame', async () => {
+    const { host } = await create(true);
+    expect(host.querySelector('.message-bar')).toBeNull();
   });
 
-  it('follows settings changes', () => {
-    const host = create();
+  /**
+   * Verifies: the banner follows later settings emissions: disabled hides it, enabled again shows it.
+   * Interacts with: the real ComnHeaderBarComponent, a ConfigService stub's settings$.
+   * Data: the shared settings, then enabled false, then the shared settings again.
+   */
+  it('follows settings changes', async () => {
+    const { host, fixture } = await create();
     settings$.next(settingsWith({ ...sharedSettings, enabled: false }));
     fixture.detectChanges();
     expect(host.querySelector('.message-bar')).toBeNull();
@@ -92,18 +114,36 @@ describe('ClassificationBannerComponent', () => {
     expect(host.querySelector('.message-bar')).not.toBeNull();
   });
 
-  it('uses normal line height whatever the page sets', () => {
+  /**
+   * Verifies: the banner's host keeps a normal line height under Bootstrap's 1.5 body line height.
+   * Interacts with: the component stylesheet, getComputedStyle.
+   * Data: body line-height 1.5.
+   */
+  it('uses normal line height whatever the page sets', async () => {
     document.body.style.lineHeight = '1.5';
     try {
-      expect(getComputedStyle(create()).lineHeight).toBe('normal');
+      const { host } = await create();
+      expect(getComputedStyle(host).lineHeight).toBe('normal');
     } finally {
       document.body.style.removeProperty('line-height');
     }
   });
 
+  /**
+   * Verifies: on each resize the host's measured height is published on <html> as --classification-banner-height
+   * (0px once the banner goes away), and destroying the component stops observing and removes the property.
+   * jsdom has no layout or ResizeObserver: a fake observer stands in for the browser's resize notifications and a
+   * getBoundingClientRect spy for the measured height.
+   * Interacts with: a fake ResizeObserver (test-utils/resize-observer.ts), the host's getBoundingClientRect
+   * (spied), document.documentElement.style.
+   * Data: the shared settings measured at 46px, then no HeaderBarSettings measured at 0px.
+   */
   it('publishes its height for viewport-sized layouts and clears it when destroyed', async () => {
-    const host = create();
-    await nextResize();
+    const observer = fakeResizeObserver();
+    const { host, fixture } = await create();
+    const rect = vi.spyOn(host, 'getBoundingClientRect').mockReturnValue({ height: 46 } as DOMRect);
+    expect(observer.observing(host)).toBe(true);
+    observer.resize(host);
 
     const root = document.documentElement.style;
     const height = host.getBoundingClientRect().height;
@@ -112,10 +152,27 @@ describe('ClassificationBannerComponent', () => {
 
     settings$.next(settingsWith(undefined));
     fixture.detectChanges();
-    await nextResize();
+    expect(host.querySelector('.message-bar')).toBeNull();
+    rect.mockReturnValue({ height: 0 } as DOMRect);
+    observer.resize(host);
     expect(root.getPropertyValue(BANNER_HEIGHT_PROPERTY)).toBe('0px');
 
     fixture.destroy();
     expect(root.getPropertyValue(BANNER_HEIGHT_PROPERTY)).toBe('');
+    expect(observer.observing(host)).toBe(false);
+  });
+
+  /**
+   * Verifies: without ResizeObserver (jsdom, old browsers) the component still renders and publishes no height.
+   * Interacts with: the real ComnHeaderBarComponent, document.documentElement.style.
+   * Data: the shared settings; no ResizeObserver global.
+   */
+  it('publishes no height where ResizeObserver is missing', async () => {
+    expect(typeof ResizeObserver).toBe('undefined');
+    const { host, fixture } = await create();
+
+    expect(host.querySelector('.message-bar')).not.toBeNull();
+    expect(document.documentElement.style.getPropertyValue(BANNER_HEIGHT_PROPERTY)).toBe('');
+    fixture.destroy();
   });
 });
