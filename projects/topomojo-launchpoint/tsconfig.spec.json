@@ -3,15 +3,15 @@
   "extends": "../../tsconfig.json",
   "compilerOptions": {
     "outDir": "../../out-tsc/spec",
-    "types": [
-      "jasmine"
-    ]
+    "resolveJsonModule": true,
+    "esModuleInterop": true,
+    "types": ["node"]
   },
-  "files": [
-    "src/test.ts"
-  ],
+  "files": ["src/app/app.module.ts"],
   "include": [
     "src/**/*.spec.ts",
-    "src/**/*.d.ts"
+    "src/**/*.d.ts",
+    "src/test-setup.ts",
+    "src/app/test-utils/**/*.ts"
   ]
 }

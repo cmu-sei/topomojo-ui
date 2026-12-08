@@ -1,28 +1,23 @@
 // Copyright 2026 Carnegie Mellon University. All Rights Reserved.
 // Released under a 3 Clause BSD-style license. See LICENSE.md in the project root for license information.
 
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-
+import { describe, it, expect } from 'vitest';
+import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
+import { renderComponent } from '../../test-utils/render-component';
 import { PagerComponent } from './pager.component';
 
 describe('PagerComponent', () => {
-  let component: PagerComponent;
-  let fixture: ComponentFixture<PagerComponent>;
+  /**
+   * Verifies: the component mounts with the default test providers.
+   * Interacts with: getDefaultProviders (placeholders and stubs only).
+   * Data: no inputs beyond what the template needs to render.
+   */
+  it('renders with the default test providers', async () => {
+    const { fixture } = await renderComponent(PagerComponent, {
+      schemas: [CUSTOM_ELEMENTS_SCHEMA],
+    });
 
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      declarations: [ PagerComponent ]
-    })
-    .compileComponents();
-  });
-
-  beforeEach(() => {
-    fixture = TestBed.createComponent(PagerComponent);
-    component = fixture.componentInstance;
-    fixture.detectChanges();
-  });
-
-  it('should create', () => {
-    expect(component).toBeTruthy();
+    expect(fixture.componentInstance).toBeInstanceOf(PagerComponent);
+    expect(fixture.nativeElement).toBeInTheDocument();
   });
 });

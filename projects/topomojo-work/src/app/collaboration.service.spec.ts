@@ -1,6 +1,7 @@
 // Copyright 2021 Carnegie Mellon University.
 // Released under a 3 Clause BSD-style license. See LICENSE.md in the project root.
 
+import { describe, it, expect } from 'vitest';
 import { CollaborationService, defaultSelection, isBefore, isEmptyRange, positionsEqual,
   startOf, endOf } from './collaboration.service';
 
@@ -20,17 +21,17 @@ describe('CollaborationService', () => {
   it('tells a remote cursor from a remote selection on plain ranges', () => {
     const cursor = collab.toRange({ s: { l: 3, c: 7 }, e: { l: 3, c: 7 } });
     const selection = collab.toRange({ s: { l: 3, c: 2 }, e: { l: 3, c: 7 } });
-    expect(isEmptyRange(cursor)).toBeTrue();
-    expect(isEmptyRange(selection)).toBeFalse();
+    expect(isEmptyRange(cursor)).toBe(true);
+    expect(isEmptyRange(selection)).toBe(false);
   });
 
   it('compares plain positions by line, then column', () => {
     const range = collab.toRange({ s: { l: 2, c: 4 }, e: { l: 5, c: 1 } });
     expect(startOf(range)).toEqual({ lineNumber: 2, column: 4 });
     expect(endOf(range)).toEqual({ lineNumber: 5, column: 1 });
-    expect(isBefore({ lineNumber: 2, column: 9 }, { lineNumber: 3, column: 1 })).toBeTrue();
-    expect(isBefore({ lineNumber: 3, column: 1 }, { lineNumber: 3, column: 1 })).toBeFalse();
-    expect(positionsEqual({ lineNumber: 3, column: 2 }, { lineNumber: 3, column: 1 })).toBeFalse();
+    expect(isBefore({ lineNumber: 2, column: 9 }, { lineNumber: 3, column: 1 })).toBe(true);
+    expect(isBefore({ lineNumber: 3, column: 1 }, { lineNumber: 3, column: 1 })).toBe(false);
+    expect(positionsEqual({ lineNumber: 3, column: 2 }, { lineNumber: 3, column: 1 })).toBe(false);
   });
 
   it('transforms a remote edit with no begin positions against plain ranges', () => {

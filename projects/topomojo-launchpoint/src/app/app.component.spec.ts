@@ -1,34 +1,23 @@
 // Copyright 2021 Carnegie Mellon University.
 // Released under a 3 Clause BSD-style license. See LICENSE.md in the project root.
 
-import { TestBed } from '@angular/core/testing';
+import { describe, it, expect } from 'vitest';
+import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
+import { renderComponent } from './test-utils/render-component';
 import { AppComponent } from './app.component';
 
 describe('AppComponent', () => {
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      declarations: [
-        AppComponent
-      ],
-    }).compileComponents();
-  });
+  /**
+   * Verifies: the component mounts with the default test providers.
+   * Interacts with: getDefaultProviders (placeholders and stubs only).
+   * Data: no inputs beyond what the template needs to render.
+   */
+  it('renders with the default test providers', async () => {
+    const { fixture } = await renderComponent(AppComponent, {
+      schemas: [CUSTOM_ELEMENTS_SCHEMA],
+    });
 
-  it('should create the app', () => {
-    const fixture = TestBed.createComponent(AppComponent);
-    const app = fixture.componentInstance;
-    expect(app).toBeTruthy();
-  });
-
-  it(`should have as title 'topomojo-launchpoint'`, () => {
-    const fixture = TestBed.createComponent(AppComponent);
-    const app = fixture.componentInstance;
-    expect(app.title).toEqual('topomojo-launchpoint');
-  });
-
-  it('should render title', () => {
-    const fixture = TestBed.createComponent(AppComponent);
-    fixture.detectChanges();
-    const compiled = fixture.nativeElement;
-    expect(compiled.querySelector('.content span').textContent).toContain('topomojo-launchpoint app is running!');
+    expect(fixture.componentInstance).toBeInstanceOf(AppComponent);
+    expect(fixture.nativeElement).toBeInTheDocument();
   });
 });

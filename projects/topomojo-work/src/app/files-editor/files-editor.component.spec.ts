@@ -1,28 +1,23 @@
 // Copyright 2021 Carnegie Mellon University.
 // Released under a 3 Clause BSD-style license. See LICENSE.md in the project root.
 
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-
+import { describe, it, expect } from 'vitest';
+import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
+import { renderComponent } from '../test-utils/render-component';
 import { FilesEditorComponent } from './files-editor.component';
 
 describe('FilesEditorComponent', () => {
-  let component: FilesEditorComponent;
-  let fixture: ComponentFixture<FilesEditorComponent>;
+  /**
+   * Verifies: the component mounts with the default test providers.
+   * Interacts with: getDefaultProviders (placeholders and stubs only).
+   * Data: no inputs beyond what the template needs to render.
+   */
+  it('renders with the default test providers', async () => {
+    const { fixture } = await renderComponent(FilesEditorComponent, {
+      schemas: [CUSTOM_ELEMENTS_SCHEMA],
+    });
 
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      declarations: [ FilesEditorComponent ]
-    })
-    .compileComponents();
-  });
-
-  beforeEach(() => {
-    fixture = TestBed.createComponent(FilesEditorComponent);
-    component = fixture.componentInstance;
-    fixture.detectChanges();
-  });
-
-  it('should create', () => {
-    expect(component).toBeTruthy();
+    expect(fixture.componentInstance).toBeInstanceOf(FilesEditorComponent);
+    expect(fixture.nativeElement).toBeInTheDocument();
   });
 });

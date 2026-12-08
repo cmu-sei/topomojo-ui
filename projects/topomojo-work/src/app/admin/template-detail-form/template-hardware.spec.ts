@@ -1,6 +1,7 @@
 // Copyright 2021 Carnegie Mellon University.
 // Released under a 3 Clause BSD-style license. See LICENSE.md in the project root.
 
+import { describe, it, expect } from 'vitest';
 import { readHardware, writeHardware } from './template-hardware';
 
 const legacy = JSON.stringify({
@@ -67,7 +68,7 @@ describe('template hardware settings', () => {
   it('writes nested virtualization and drops its legacy entry', () => {
     const out = JSON.parse(writeHardware(legacy, 'nestedVirtualization', false));
 
-    expect(out.NestedVirtualization).toBeFalse();
+    expect(out.NestedVirtualization).toBe(false);
     expect(out.GuestSettings.map((s: any) => s.Key)).toEqual(['firmware', 'guestinfo.keep']);
   });
 

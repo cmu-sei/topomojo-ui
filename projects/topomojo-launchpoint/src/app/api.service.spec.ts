@@ -1,6 +1,7 @@
 // Copyright 2026 Carnegie Mellon University.
 // Released under a 3 Clause BSD-style license. See LICENSE.md in the project root.
 
+import { describe, expect, it, vi } from 'vitest';
 import { HttpClient } from '@angular/common/http';
 import { PlatformLocation } from '@angular/common';
 import { environment } from '../environments/environment';
@@ -12,7 +13,7 @@ describe('ApiService', () => {
       getBaseHrefFromDOM: () => '/topomojo/lp/'
     } as PlatformLocation;
     const service = new ApiService({} as HttpClient, location);
-    const open = spyOn(window, 'open');
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
 
     service.openConsole('workstation 1', 'gamespace-1');
 
@@ -30,7 +31,7 @@ describe('ApiService', () => {
         getBaseHrefFromDOM: () => '/topomojo/lp/'
       } as PlatformLocation;
       const service = new ApiService({} as HttpClient, location);
-      const open = spyOn(window, 'open');
+      const open = vi.spyOn(window, 'open').mockReturnValue(null);
 
       service.openConsole('workstation 1', 'gamespace-1');
 

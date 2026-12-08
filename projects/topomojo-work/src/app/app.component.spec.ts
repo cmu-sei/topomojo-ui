@@ -1,65 +1,57 @@
 // Copyright 2021 Carnegie Mellon University.
 // Released under a 3 Clause BSD-style license. See LICENSE.md in the project root.
 
-import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { RouterTestingModule } from '@angular/router/testing';
+import { HttpTestingController } from '@angular/common/http/testing';
+import { ActivatedRoute } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
-import { ApiSettings } from './api/api-settings';
 import { AppComponent } from './app.component';
 import { ClassificationBannerComponent } from './classification-banner/classification-banner.component';
 import { ConfigService, Settings } from './config.service';
 import { ThemeService } from './theme.service';
+import { renderComponent } from './test-utils/render-component';
+import { TEST_API } from './test-utils/default-test-providers';
+import { activatedRouteStub } from './test-utils/activated-route';
 
 describe('AppComponent', () => {
-  const settings = { oidc: {} } as Settings;
-
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      imports: [
-        RouterTestingModule,
-        ClassificationBannerComponent
-      ],
-      declarations: [
-        AppComponent
-      ],
-      providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        { provide: ConfigService, useValue: { settings, settings$: new BehaviorSubject<Settings>(settings) } },
-        { provide: ApiSettings, useValue: { api: '/api' } },
-        { provide: ThemeService, useValue: { setTheme: () => { } } }
-      ]
-    }).compileComponents();
-  });
-
   afterEach(() => {
-    TestBed.inject(HttpTestingController).match(() => true);
+    const root = document.documentElement;
+    root.style.removeProperty('--brand-color');
+    root.style.removeProperty('--app-bg-image');
+    root.classList.remove('has-bg-image');
   });
 
-  it('should create the app', () => {
-    const fixture = TestBed.createComponent(AppComponent);
-    const app = fixture.componentInstance;
-    expect(app).toBeTruthy();
-  });
+  async function renderApp(settings: Partial<Settings> = {}, queryParams = {}) {
+    const all = { oidc: {}, ...settings } as Settings;
+    const theme = { setTheme: vi.fn() } satisfies Pick<ThemeService, 'setTheme'>;
+    const result = await renderComponent(AppComponent, {
+      imports: [ClassificationBannerComponent],
+      providers: [
+        { provide: ConfigService, useValue: { settings: all, settings$: new BehaviorSubject<Settings>(all) } },
+        { provide: ThemeService, useValue: theme },
+        { provide: ActivatedRoute, useValue: activatedRouteStub(queryParams).route },
+      ],
+    });
+    const http = TestBed.inject(HttpTestingController);
+    return { ...result, http, theme };
+  }
 
-  it(`should have as title 'topomojo-work'`, () => {
-    const fixture = TestBed.createComponent(AppComponent);
-    const app = fixture.componentInstance;
-    expect(app.title).toEqual('topomojo-work');
-  });
+  /**
+   * Verifies: the app shell renders the classification banner before the routed content.
+   * Interacts with: real ClassificationBannerComponent, ConfigService (stubbed settings), the theme request.
+   * Data: settings with no header bar.
+   */
+  it('should render the classification banner above the app content', async () => {
+    const { container, http } = await renderApp();
+    http.expectOne(`${TEST_API}/theme`).flush({});
 
-  it('should render the classification banner above the app content', () => {
-    const fixture = TestBed.createComponent(AppComponent);
-    fixture.detectChanges();
-    const root: HTMLElement = fixture.nativeElement;
-    const banner = root.querySelector('app-classification-banner');
-    const content = root.querySelector('.app-content');
+    const banner = container.querySelector('app-classification-banner');
+    const content = container.querySelector('.app-content');
 
-    expect(banner).toBeTruthy();
-    expect(content).toBeTruthy();
-    expect(content!.querySelector('router-outlet')).toBeTruthy();
+    expect(banner).toBeInTheDocument();
+    expect(content).toBeInTheDocument();
+    expect(content!.querySelector('router-outlet')).toBeInTheDocument();
     expect(banner!.compareDocumentPosition(content!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

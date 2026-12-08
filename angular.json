@@ -110,19 +110,40 @@
           }
         },
         "test": {
-          "builder": "@angular/build:karma",
+          "builder": "@angular/build:unit-test",
           "options": {
-            "main": "projects/topomojo-work/src/test.ts",
-            "polyfills": ["zone.js", "zone.js/testing"],
+            "runnerConfig": "vitest.config.ts",
             "tsConfig": "projects/topomojo-work/tsconfig.spec.json",
-            "inlineStyleLanguage": "scss",
-            "assets": [
-              { "glob": "pico.min.css", "input": "node_modules/@cmusei/console-forge/assets", "output": "assets/" },
-              "projects/topomojo-work/src/favicon.ico",
-              "projects/topomojo-work/src/assets"
+            "setupFiles": [
+              "projects/topomojo-work/src/test-setup.ts",
+              "projects/topomojo-work/src/app/test-utils/joypixels.ts",
+              "projects/topomojo-work/src/app/test-utils/match-media.ts",
+              "projects/topomojo-work/src/app/test-utils/clipboard.ts",
+              "projects/topomojo-work/src/app/test-utils/novnc-resolve.ts"
             ],
-            "styles": ["projects/topomojo-work/src/styles.scss"],
-            "scripts": []
+            "coverageInclude": [
+              "projects/topomojo-work/src/app/**/*.ts"
+            ],
+            "coverageExclude": [
+              "**/*.spec.ts",
+              "projects/topomojo-work/src/app/test-utils/**"
+            ],
+            "coverageReporters": [
+              "text",
+              "json",
+              "html"
+            ],
+            "coverageThresholds": {
+              "statements": 0,
+              "branches": 0,
+              "functions": 0,
+              "lines": 0
+            }
+          },
+          "configurations": {
+            "coverage": {
+              "coverage": true
+            }
           }
         }
       }
@@ -209,18 +230,36 @@
           }
         },
         "test": {
-          "builder": "@angular/build:karma",
+          "builder": "@angular/build:unit-test",
           "options": {
-            "main": "projects/topomojo-launchpoint/src/test.ts",
-            "polyfills": ["zone.js", "zone.js/testing"],
+            "runnerConfig": "vitest.config.ts",
             "tsConfig": "projects/topomojo-launchpoint/tsconfig.spec.json",
-            "inlineStyleLanguage": "scss",
-            "assets": [
-              "projects/topomojo-launchpoint/src/favicon.ico",
-              "projects/topomojo-launchpoint/src/assets"
+            "setupFiles": [
+              "projects/topomojo-launchpoint/src/test-setup.ts"
             ],
-            "styles": ["projects/topomojo-launchpoint/src/styles.scss"],
-            "scripts": []
+            "coverageInclude": [
+              "projects/topomojo-launchpoint/src/app/**/*.ts"
+            ],
+            "coverageExclude": [
+              "**/*.spec.ts",
+              "projects/topomojo-launchpoint/src/app/test-utils/**"
+            ],
+            "coverageReporters": [
+              "text",
+              "json",
+              "html"
+            ],
+            "coverageThresholds": {
+              "statements": 0,
+              "branches": 0,
+              "functions": 0,
+              "lines": 0
+            }
+          },
+          "configurations": {
+            "coverage": {
+              "coverage": true
+            }
           }
         }
       }
