@@ -26,9 +26,14 @@ class ModalHost {
 }
 
 describe('ModalService', () => {
-  afterEach(() => {
-    // Nothing should stay open, but a failed test must not leave a modal over the next one.
-    TestBed.inject(BsModalService).hide();
+  afterEach(async () => {
+    // A modal left open would sit over the next spec's page (Vitest runs with isolate: false): close it and
+    // wait for ngx-bootstrap's fade-out to remove it before TestBed tears down.
+    if (screen.queryByRole('dialog')) {
+      TestBed.inject(BsModalService).hide();
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    }
+    expect(document.body).not.toHaveClass('modal-open');
   });
 
   /**

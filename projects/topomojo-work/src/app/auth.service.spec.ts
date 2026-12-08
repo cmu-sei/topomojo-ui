@@ -191,7 +191,7 @@ describe('AuthService', () => {
     /**
      * Verifies: debug turns on oidc-client-ts DEBUG logging to the console; without it the log level is untouched.
      * Interacts with: oidc-client-ts Log.setLevel and Log.setLogger (spied).
-     * Data: debug true, then a second service with debug false.
+     * Data: debug true, then a second settings emission with debug false.
      */
     it('turns on oidc-client-ts debug logging only when debug is set', async () => {
       const setLevel = vi.spyOn(Log, 'setLevel').mockImplementation(() => {});
@@ -228,9 +228,9 @@ describe('AuthService', () => {
     });
 
     /**
-     * Verifies: access_token and auth_header carry the user's token, or 'no_token' without a user.
-     * Interacts with: UserManager.getUser (a user, then none).
-     * Data: a Bearer user with access token access-abc; then a service with no user.
+     * Verifies: access_token and auth_header carry the signed-in user's token and token type.
+     * Interacts with: UserManager.getUser (resolves a user).
+     * Data: a Bearer user with access token access-abc.
      */
     it('builds the token and Authorization header from the signed-in user', async () => {
       const { auth } = await setup();
