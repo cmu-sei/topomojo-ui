@@ -169,6 +169,8 @@ describe('TemplateEditorComponent', () => {
     await user.click(screen.getByRole('button', { name: 'toggle edit' }));
 
     expect(fixture.debugElement.query(By.directive(TemplateEditorFormStub)).componentInstance.template).toEqual(template());
+    expect(screen.queryByText('Cannot edit while template is deployed.')).not.toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Unlink' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Delete Template' })).toBeInTheDocument();
 
