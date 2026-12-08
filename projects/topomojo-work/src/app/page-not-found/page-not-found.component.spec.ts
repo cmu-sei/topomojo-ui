@@ -3,6 +3,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
+import { screen } from '@testing-library/angular';
 import { renderComponent } from '../test-utils/render-component';
 import { PageNotFoundComponent } from './page-not-found.component';
 
@@ -19,5 +20,17 @@ describe('PageNotFoundComponent', () => {
 
     expect(fixture.componentInstance).toBeInstanceOf(PageNotFoundComponent);
     expect(fixture.nativeElement).toBeInTheDocument();
+  });
+
+  /**
+   * Verifies: the catch-all route tells the user the page was not found.
+   * Interacts with: nothing beyond the template.
+   * Data: none.
+   */
+  it('tells the user the page was not found', async () => {
+    const { container } = await renderComponent(PageNotFoundComponent);
+
+    expect(screen.getByText('page-not-found!')).toBeInTheDocument();
+    expect(container).toHaveTextContent(/^\s*page-not-found!\s*$/);
   });
 });
