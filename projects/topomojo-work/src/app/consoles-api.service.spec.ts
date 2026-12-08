@@ -34,7 +34,7 @@ describe('ConsolesApiService', () => {
   });
 
   /**
-   * Verifies: each method sends its request to its endpoint with the method and body it should, and returns
+   * Verifies: each method sends its request to its endpoint with its HTTP method and body, and returns
    * the response body.
    * Interacts with: HttpClient over HttpTestingController.
    * Data: VM vm-1, console request vm1#iso1, handoff token abc.
