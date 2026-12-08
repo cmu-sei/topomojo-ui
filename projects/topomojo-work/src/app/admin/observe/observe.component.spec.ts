@@ -2,22 +2,29 @@
 // Released under a 3 Clause BSD-style license. See LICENSE.md in the project root.
 
 import { describe, it, expect } from 'vitest';
-import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
+import { Component, Input } from '@angular/core';
+import { By } from '@angular/platform-browser';
+import { screen } from '@testing-library/angular';
 import { renderComponent } from '../../test-utils/render-component';
 import { ObserveComponent } from './observe.component';
 
+@Component({ selector: 'app-gamespace-browser', template: '', standalone: false })
+class GamespaceBrowserStub {
+  @Input() fullAdminView = true;
+}
+
 describe('ObserveComponent', () => {
   /**
-   * Verifies: the component mounts with the default test providers.
-   * Interacts with: getDefaultProviders (placeholders and stubs only).
-   * Data: no inputs beyond what the template needs to render.
+   * Verifies: the Observe page (for observers, behind ObserverGuard) titles itself and opens the gamespace
+   * browser without full admin view, so its delete and select controls stay hidden.
+   * Interacts with: GamespaceBrowserStub's fullAdminView input.
+   * Data: none.
    */
-  it('renders with the default test providers', async () => {
-    const { fixture } = await renderComponent(ObserveComponent, {
-      schemas: [CUSTOM_ELEMENTS_SCHEMA],
-    });
+  it('opens the gamespace browser without full admin view', async () => {
+    const { fixture } = await renderComponent(ObserveComponent, { declarations: [GamespaceBrowserStub] });
 
-    expect(fixture.componentInstance).toBeInstanceOf(ObserveComponent);
-    expect(fixture.nativeElement).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Observe Dashboard' })).toBeInTheDocument();
+    const browser = fixture.debugElement.query(By.directive(GamespaceBrowserStub)).componentInstance as GamespaceBrowserStub;
+    expect(browser.fullAdminView).toBe(false);
   });
 });
