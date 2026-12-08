@@ -7,7 +7,7 @@ import { ComponentFixture } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { screen } from '@testing-library/angular';
 import userEvent from '@testing-library/user-event';
-import { of, Subject } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { AlertModule } from 'ngx-bootstrap/alert';
 import { Template, Workspace, WorkspaceStats } from '../api/gen/models';
@@ -15,6 +15,7 @@ import { WorkspaceService } from '../api/workspace.service';
 import { HubEvent, NotificationService } from '../notification.service';
 import { ApiStub } from '../test-utils/api-stub';
 import { renderComponent } from '../test-utils/render-component';
+import { captureUnhandledRxErrors } from '../test-utils/unhandled-rx-errors';
 import { ConfirmButtonComponent } from '../utility/confirm-button/confirm-button.component';
 import { TemplatesEditorComponent } from './templates-editor.component';
 
@@ -145,6 +146,26 @@ describe('TemplatesEditorComponent', () => {
 
     expect(workspaceApi.deleteWorkspaceGames).toHaveBeenCalledWith('ws-1');
     expect(screen.queryByText(/There are gamespaces running/)).not.toBeInTheDocument();
+  });
+
+  /**
+   * Verifies: a failed gamespace delete leaves the warning up and the error escapes the subscription with no message to the user (current behavior).
+   * Interacts with: WorkspaceService.deleteWorkspaceGames (errors), captureUnhandledRxErrors.
+   * Data: two active gamespaces; the delete fails with a 500.
+   */
+  it('lets a failed gamespace delete error escape', async () => {
+    const { workspaceApi, user } = await renderEditor(2);
+    const errors = captureUnhandledRxErrors();
+    const failure = new Error('500');
+    workspaceApi.deleteWorkspaceGames.mockReturnValue(throwError(() => failure));
+
+    await user.click(screen.getByRole('button', { name: 'Delete 2 Gamespaces' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm' }));
+    await vi.advanceTimersByTimeAsync(0);
+
+    // Current behavior; see the defects list.
+    expect(errors).toEqual([failure]);
+    expect(screen.getByText(/There are gamespaces running/)).toBeInTheDocument();
   });
 
   /**

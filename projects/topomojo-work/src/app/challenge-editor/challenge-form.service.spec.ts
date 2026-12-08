@@ -146,10 +146,10 @@ describe('ChallengeFormService', () => {
   /**
    * Verifies: the previous-section prerequisite the API sends (`preReqPrevSection`) is not read into the form, which shows 0 (current behavior).
    * Interacts with: ChallengeFormService.mapQuestionSet.
-   * Data: a section as GET /api/workspace/{id}/challenge returns it, with preReqPrevSection 30.
+   * Data: a section as GET api/challenge/{id} returns it, with preReqPrevSection 30.
    */
   it('loads the previous-section prerequisite as 0', () => {
-    // Typed to what GET /api/workspace/{id}/challenge sends (SectionSpec.PreReqPrevSection), not the generated model.
+    // Typed to what GET api/challenge/{id} sends (SectionSpec.PreReqPrevSection), not the generated model.
     const fromApi: Omit<SectionSpec, 'prereqPrevSection'> & { preReqPrevSection: number } = {
       name: 'Two', preReqTotal: 10, preReqPrevSection: 30, questions: [],
     };

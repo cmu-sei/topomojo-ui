@@ -259,23 +259,30 @@ describe('TemplateEditorComponent', () => {
   });
 
   /**
-   * Verifies: a failed delete emits nothing and the error escapes the subscription with no message to the user (current behavior).
-   * Interacts with: TemplateService.delete (errors), captureUnhandledRxErrors.
-   * Data: delete fails with a 409.
+   * Verifies: a failed unlink, relink or delete changes nothing on screen, emits nothing, and the error escapes the subscription with no message to the user (current behavior).
+   * Interacts with: TemplateService (unlink, relink, delete fail in turn), captureUnhandledRxErrors, real ConfirmButtonComponent.
+   * Data: per row, the action's request fails with a 409; the template is linked, editing, with sibling kali-2026.
    */
-  it('lets a failed delete error escape', async () => {
-    const { templateApi, deleted, user } = await renderEditor();
+  it.each([
+    { action: 'unlink', button: 'Unlink' },
+    { action: 'relink', button: 'Resolve' },
+    { action: 'delete', button: 'Delete Template' },
+  ] as const)('lets a failed $action error escape', async ({ action, button }) => {
+    const { fixture, templateApi, deleted, user } = await renderEditor({ siblings: [{ id: 'tm-2', name: 'kali-2026', workspaceId: 'ws-9' }] });
     const errors = captureUnhandledRxErrors();
     const failure = new Error('409');
-    templateApi.delete.mockReturnValue(throwError(() => failure));
+    templateApi[action].mockReturnValue(throwError(() => failure));
     await user.click(screen.getByRole('button', { name: 'toggle edit' }));
 
-    await user.click(screen.getByRole('button', { name: 'Delete Template' }));
+    await user.click(screen.getByRole('button', { name: button }));
     await user.click(screen.getByRole('button', { name: 'Confirm' }));
     await flush();
+    fixture.detectChanges();
 
     // Current behavior; see the defects list.
     expect(errors).toEqual([failure]);
     expect(deleted).not.toHaveBeenCalled();
+    expect(screen.getByText('kali-2025')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Unlink' })).toBeInTheDocument();
   });
 });
