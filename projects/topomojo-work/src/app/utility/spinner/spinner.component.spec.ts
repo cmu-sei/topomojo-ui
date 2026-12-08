@@ -20,4 +20,19 @@ describe('SpinnerComponent', () => {
     expect(fixture.componentInstance).toBeInstanceOf(SpinnerComponent);
     expect(fixture.nativeElement).toBeInTheDocument();
   });
+
+  /**
+   * Verifies: the spinner draws its three animated bars.
+   * Interacts with: nothing beyond the template.
+   * Data: none.
+   */
+  it('draws three animated bars', async () => {
+    const { container } = await renderComponent(SpinnerComponent);
+
+    const bars = container.querySelectorAll('svg > rect');
+    expect(bars).toHaveLength(3);
+    for (const bar of Array.from(bars)) {
+      expect(bar.querySelectorAll('animate')).toHaveLength(3);
+    }
+  });
 });
