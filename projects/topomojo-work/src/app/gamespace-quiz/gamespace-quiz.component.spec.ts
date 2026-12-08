@@ -234,7 +234,7 @@ describe('GamespaceQuizComponent', () => {
     // Confirm runs the grade outside the Testing Library wrapper so the render can be checked on its own.
     screen.getByRole('button', { name: 'Confirm' }).click();
 
-    // Current behavior; see the defects list.
+    // Current behavior.
     expect(() => fixture.detectChanges()).toThrow(TypeError);
   });
 

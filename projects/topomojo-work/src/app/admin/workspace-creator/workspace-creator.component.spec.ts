@@ -121,7 +121,7 @@ describe('WorkspaceCreatorComponent', () => {
     await setCount(user, '2');
     await user.click(createButton());
 
-    // Current behavior; see the defects list.
+    // Current behavior.
     expect(workspaceApi.create.mock.calls.map(([m]) => m.name)).toEqual(['undefined 1', 'undefined 2']);
   });
 
@@ -135,7 +135,7 @@ describe('WorkspaceCreatorComponent', () => {
     const { container } = await renderCreator();
     const fields = container.querySelectorAll('#input-scope');
 
-    // Current behavior; see the defects list.
+    // Current behavior.
     expect(fields).toHaveLength(2);
     expect(screen.getAllByLabelText('Template Scope')).toEqual([fields[0]]);
     expect(nameField()).toBe(fields[0]);

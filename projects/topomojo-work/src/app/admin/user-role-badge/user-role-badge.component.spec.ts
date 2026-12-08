@@ -78,7 +78,7 @@ describe('UserRoleBadgeComponent', () => {
     await renderBadge(apiUser({ lastIdpAssignedRole: 'administrator', appRole: 'user', role: 'administrator' }));
 
     const button = screen.getByRole('button', { name: 'Administrator' });
-    // Current behavior; see the defects list.
+    // Current behavior.
     expect(button.tagName).toBe('SPAN');
     expect(button).not.toHaveAttribute('tabindex');
     button.focus();

@@ -78,7 +78,7 @@ describe('OidcComponent', () => {
     const { navigateByUrl } = await renderOidc(() => Promise.resolve({} as User));
     await flush();
 
-    // Current behavior; see the defects list.
+    // Current behavior.
     expect(navigateByUrl.mock.calls).toEqual([['undefined']]);
   });
 

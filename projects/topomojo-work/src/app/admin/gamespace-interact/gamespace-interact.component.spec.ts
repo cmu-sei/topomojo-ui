@@ -108,7 +108,7 @@ describe('GamespaceInteractComponent', () => {
   it('joins and loads twice on the first render (current behavior)', async () => {
     const { hub, dispatchApi } = await renderInteract();
 
-    // Current behavior; see the defects list.
+    // Current behavior.
     expect(hub.joinChannel.mock.calls).toEqual([['gs-1'], ['gs-1']]);
     expect(dispatchApi.list).toHaveBeenCalledTimes(2);
   });
@@ -180,7 +180,7 @@ describe('GamespaceInteractComponent', () => {
     const { container } = await renderInteract();
 
     const [del, repeat] = within(entries(container)[0]).getAllByRole('button');
-    // Current behavior; see the defects list.
+    // Current behavior.
     expect(del).toHaveAccessibleName('');
     expect(repeat).toHaveAccessibleName('');
   });

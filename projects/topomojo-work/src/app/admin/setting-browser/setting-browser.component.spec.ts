@@ -149,7 +149,7 @@ describe('SettingBrowserComponent', () => {
     await userEvent.setup().upload(input(), png());
 
     expect(screen.getByRole('alert')).toHaveTextContent('Upload failed (413 Payload Too Large).');
-    // Current behavior; see the defects list.
+    // Current behavior.
     expect(preview().style.backgroundImage).toBe('url("blob:test/1")');
     expect(urls.revokeObjectURL).not.toHaveBeenCalled();
     expect(document.documentElement).not.toHaveClass('has-bg-image');

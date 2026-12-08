@@ -275,7 +275,7 @@ describe('VariantFormComponent', () => {
 
     const group = within(setRow('Recon')).getByRole('group', { name: 'Variant buttons' });
 
-    // Current behavior; see the defects list.
+    // Current behavior.
     expect(within(group).getAllByRole('button', { name: '' })).toHaveLength(4);
   });
 

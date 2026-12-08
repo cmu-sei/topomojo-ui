@@ -682,7 +682,7 @@ describe('ConsoleLayoutComponent', () => {
     api.update.mockClear();
     mountedConsole().networkDisconnectRequested.emit({ nic: 'NIC1' });
     await vi.advanceTimersByTimeAsync(0);
-    // Current behavior; see the defects list.
+    // Current behavior.
     expect(api.update).toHaveBeenCalledExactlyOnceWith('vm-1', { key: 'net', value: '' });
   });
 

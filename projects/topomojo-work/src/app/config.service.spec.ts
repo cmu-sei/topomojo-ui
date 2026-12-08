@@ -89,7 +89,7 @@ describe('ConfigService', () => {
       expect(seen[0].brandColor).toBe('#123456');
       expect(seen[0].apphost).toBe(environment.settings.apphost);
       expect(seen[0].enable_upload).toBe(true);
-      // Current behavior; see the defects list.
+      // Current behavior.
       expect(seen[0].oidc).toEqual({ authority: 'https://idp.spec/realms/x', client_id: 'loaded-client' });
     });
 
@@ -246,7 +246,7 @@ describe('ConfigService', () => {
 
       setup();
 
-      // Current behavior; see the defects list.
+      // Current behavior.
       expect(config.local).toEqual({ browseMode: 'all', last: '/topo/ws1' });
     });
 

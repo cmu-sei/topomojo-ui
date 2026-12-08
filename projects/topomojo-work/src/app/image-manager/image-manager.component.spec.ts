@@ -181,7 +181,7 @@ describe('ImageManagerComponent', () => {
     expect(screen.getByText(/5MB limit/)).toBeInTheDocument();
     await user.upload(input, big);
 
-    // Current behavior; see the defects list.
+    // Current behavior.
     expect(documentApi.uploadImage).toHaveBeenCalledExactlyOnceWith('ws-1', big);
   });
 

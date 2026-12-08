@@ -305,7 +305,7 @@ describe('GamespaceComponent', () => {
       await user.click(screen.getByRole('button', { name: 'Invite' }));
       await settle();
 
-      // Current behavior; see the defects list.
+      // Current behavior.
       expect(errors).toEqual([failure]);
       expect(clipboard.copyToClipboard).not.toHaveBeenCalled();
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();

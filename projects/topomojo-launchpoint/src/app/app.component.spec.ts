@@ -218,7 +218,7 @@ describe('AppComponent', () => {
   it('associates the Invitation label with the name field (current behavior)', async () => {
     await renderApp();
 
-    // Current behavior; see the defects list.
+    // Current behavior.
     expect(screen.getByLabelText('Invitation')).toBe(screen.getByPlaceholderText('player name'));
     expect(screen.getByLabelText('Name')).toBe(screen.getByPlaceholderText('player name'));
   });
@@ -442,7 +442,7 @@ describe('AppComponent', () => {
     await renderApp({ params: { t: 'ticket-1', g: GAMESPACE_ID }, api });
     await user.click(screen.getByRole('button', { name: /Generate Invite/ }));
 
-    // Current behavior; see the defects list.
+    // Current behavior.
     expect(screen.getByText('kali')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /kali/ })).not.toBeInTheDocument();
     expect(screen.getByText('Copy Link')).toBeInTheDocument();

@@ -252,7 +252,7 @@ describe('WorkspacePlayerComponent', () => {
     await user.click(screen.getByRole('button', { name: 'Confirm' }));
     await flush();
 
-    // Current behavior; see the defects list.
+    // Current behavior.
     expect(errors).toEqual([failure]);
     expect(stub(ErrorDivStubComponent).errors).toEqual([]);
     expect(container.querySelector('app-spinner')).not.toBeInTheDocument();

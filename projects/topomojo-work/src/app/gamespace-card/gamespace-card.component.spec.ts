@@ -207,7 +207,7 @@ describe('GamespaceCardComponent', () => {
 
     await vi.advanceTimersByTimeAsync(30 * 60_000);
     fixture.detectChanges();
-    // Current behavior; see the defects list.
+    // Current behavior.
     expect(screen.getByText(/expires in/)).toHaveTextContent('— expires in: 1s');
   });
 });

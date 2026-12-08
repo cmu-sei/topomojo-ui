@@ -81,7 +81,7 @@ describe('AuthGuard', () => {
 
       const value = await first(guard.canActivate(route, at('/topo/ws1/settings')));
 
-      // Current behavior for expiring; see the defects list.
+      // Current behavior for expiring.
       expect(value.toString()).toBe('/login');
     },
   );

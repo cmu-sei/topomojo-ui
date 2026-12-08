@@ -262,7 +262,7 @@ describe('WorkspaceBrowserComponent', () => {
     await settle();
 
     expect(stubs(PagerStubComponent)[0].skip).toBe(0);
-    // Current behavior; see the defects list.
+    // Current behavior.
     expect(workspaceApi.list).toHaveBeenLastCalledWith({ term: 'w', skip: 100, take: 100, filter: ['my'] });
   });
 
@@ -409,7 +409,7 @@ describe('WorkspaceBrowserComponent', () => {
     await userEvent.click(screen.getByRole('button', { name: /refresh/ }));
     await settle();
 
-    // Current behavior; see the defects list.
+    // Current behavior.
     expect(workspaceApi.list).toHaveBeenCalledTimes(calls);
     expect(logged).toEqual([['ERROR', failure]]);
   });

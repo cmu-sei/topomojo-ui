@@ -226,7 +226,7 @@ describe('GamespaceStateComponent', () => {
     await flush();
 
     expect(gamespaceApi[method]).toHaveBeenCalledExactlyOnceWith('gs-1');
-    // Current behavior; see the defects list.
+    // Current behavior.
     expect(errors).toEqual([failure]);
     expect(container.querySelector('app-spinner')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: button })).toBeInTheDocument();

@@ -184,7 +184,7 @@ describe('TemplateSelectorComponent', () => {
     await user.type(search, 'debian');
     await settle(fixture);
 
-    // Current behavior; see the defects list.
+    // Current behavior.
     expect(consoleError.mock.calls).toEqual([['ERROR', expect.any(SyntaxError)]]);
     expect(rowTexts()).toHaveLength(5);
   });
@@ -224,7 +224,7 @@ describe('TemplateSelectorComponent', () => {
 
     expect(fixture.debugElement.query(By.directive(ErrorDivStub)).componentInstance.errors).toEqual([failure]);
     expect(added).not.toHaveBeenCalled();
-    // Current behavior; see the defects list.
+    // Current behavior.
     expect(within(rowOf('debian')).getByText('Added')).toBeInTheDocument();
   });
 

@@ -279,7 +279,7 @@ describe('TemplateEditorComponent', () => {
     await flush();
     fixture.detectChanges();
 
-    // Current behavior; see the defects list.
+    // Current behavior.
     expect(errors).toEqual([failure]);
     expect(deleted).not.toHaveBeenCalled();
     expect(screen.getByText('kali-2025')).toBeInTheDocument();

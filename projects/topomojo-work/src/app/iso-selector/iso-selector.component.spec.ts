@@ -273,7 +273,7 @@ describe('IsoSelectorComponent', () => {
     pager().changed.emit(100);
     fixture.detectChanges();
 
-    // Current behavior; see the defects list.
+    // Current behavior.
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
     expect(fixture.debugElement.query(By.directive(PagerStubComponent))).toBeNull();
   });
@@ -735,7 +735,7 @@ describe('IsoSelectorComponent', () => {
       expect(screen.queryByRole('table')).not.toBeInTheDocument();
       expect(container.querySelector('app-spinner')).not.toBeInTheDocument();
 
-      // Current behavior; see the defects list.
+      // Current behavior.
       await userEvent.click(screen.getByRole('button', { name: /Refresh/ }));
       await vi.advanceTimersByTimeAsync(500);
       expect(adminApi.getAllIsos).toHaveBeenCalledTimes(1);

@@ -273,7 +273,7 @@ describe('ApiService', () => {
 
       expect(html).toBe(
         '<table class="table table-striped"><thead><tr><th>Host</th><th>Port</th></tr></thead>' +
-          // Current behavior; see the defects list.
+          // Current behavior.
           '<tbody><tr><td>**web**</td><td>80</td></tr></tbody></table>',
       );
     });

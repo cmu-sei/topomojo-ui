@@ -242,7 +242,7 @@ describe('WorkspaceService', () => {
       const result = isosFor(WS, { term });
       http.expectOne(`${TEST_API}/workspace/${WS}/isos`).flush({ iso: isoPaths });
 
-      // Current behavior; see the defects list.
+      // Current behavior.
       expect((result[0] as IsoFile[]).map((f) => f.display)).toEqual(names);
     });
 
@@ -257,7 +257,7 @@ describe('WorkspaceService', () => {
       api.getIsos(WS, { term: 'c++' }).subscribe({ error: (e) => errors.push(e) });
       http.expectOne(`${TEST_API}/workspace/${WS}/isos`).flush({ iso: isoPaths });
 
-      // Current behavior; see the defects list.
+      // Current behavior.
       expect(errors).toHaveLength(1);
       expect(errors[0]).toBeInstanceOf(SyntaxError);
     });

@@ -382,7 +382,7 @@ describe('WorkspaceBrowserComponent', () => {
     await flush();
 
     expect(workspaceApi.uploadWorkspaces).toHaveBeenCalledTimes(1);
-    // Current behavior; see the defects list.
+    // Current behavior.
     expect(thrown).toHaveLength(1);
     expect(String(thrown[0])).toContain("NG02200: Cannot find a differ supporting object '[object Object]' of type 'HttpErrorResponse'");
     const results = screen.getByRole('alert');

@@ -205,7 +205,7 @@ describe('VmBrowserComponent', () => {
     const { container } = await renderVms(() => of(many));
 
     expect(rows(container)).toHaveLength(count);
-    // Current behavior; see the defects list.
+    // Current behavior.
     expect(!!screen.queryByText(/Results limited to 100/)).toBe(shown);
   });
 
@@ -226,7 +226,7 @@ describe('VmBrowserComponent', () => {
     await user.type(screen.getByRole('searchbox', { name: 'Search machines' }), 'k');
     await settle(fixture);
 
-    // Current behavior; see the defects list.
+    // Current behavior.
     expect(logged).toEqual([['ERROR', failure]]);
     expect(errors).toEqual([failure]);
     expect(vmApi.list).toHaveBeenCalledTimes(1);

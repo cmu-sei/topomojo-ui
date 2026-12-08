@@ -185,7 +185,7 @@ describe('TemplateBrowserComponent', () => {
     const { container } = await renderTemplates();
 
     const icon = within(row(container, 'kali')).getByLabelText('Linked template');
-    // Current behavior; see the defects list.
+    // Current behavior.
     expect(icon).not.toHaveAttribute('title');
     expect(within(row(container, 'kali')).queryByTitle('Linked template')).not.toBeInTheDocument();
   });

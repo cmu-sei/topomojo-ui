@@ -236,7 +236,7 @@ describe('IsoManagerComponent', () => {
     finish('tiny.iso');
     await vi.advanceTimersByTimeAsync(2000);
 
-    // Current behavior; see the defects list.
+    // Current behavior.
     expect(selector.refresh).not.toHaveBeenCalled();
   });
 
@@ -257,7 +257,7 @@ describe('IsoManagerComponent', () => {
     fixture.detectChanges();
     await flush();
 
-    // Current behavior; see the defects list.
+    // Current behavior.
     expect(errors).toEqual([failure]);
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
     drop(file('next.iso'));

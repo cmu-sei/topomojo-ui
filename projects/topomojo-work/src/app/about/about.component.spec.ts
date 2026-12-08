@@ -182,7 +182,7 @@ describe('AboutComponent', () => {
     expect(screen.getByText(`Versions: UI ${environment.VERSION}, API API ERROR!`)).toBeInTheDocument();
     const errorDiv = fixture.debugElement.query(By.directive(ErrorDivComponent));
     expect(errorDiv).not.toBeNull();
-    // Current behavior; see the defects list.
+    // Current behavior.
     expect(screen.queryByText('Unable to load API version.')).not.toBeInTheDocument();
     expect(errorDiv.nativeElement).toBeEmptyDOMElement();
     expect(fixture.nativeElement.querySelector('main')).toHaveClass('col-lg-8');

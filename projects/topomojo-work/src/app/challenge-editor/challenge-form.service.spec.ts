@@ -154,7 +154,7 @@ describe('ChallengeFormService', () => {
       name: 'Two', preReqTotal: 10, preReqPrevSection: 30, questions: [],
     };
 
-    // Current behavior; see the defects list.
+    // Current behavior.
     expect(svc.mapQuestionSet(fromApi).value.preReqPrevSection).toBe(0);
   });
 
@@ -168,7 +168,7 @@ describe('ChallengeFormService', () => {
 
     set.patchValue({ preReqTotal: 'abc', preReqPrevSection: 'abc' });
 
-    // Current behavior; see the defects list.
+    // Current behavior.
     expect(set.get('preReqTotal')?.valid).toBe(true);
     expect(set.get('preReqPrevSection')?.valid).toBe(true);
   });

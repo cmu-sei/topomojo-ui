@@ -504,7 +504,7 @@ describe('AuthService', () => {
       auth.logout();
       await flush();
 
-      // Current behavior; see the defects list.
+      // Current behavior.
       expect(rejections).toHaveLength(1);
       expect(rejections[0]).toBeInstanceOf(TypeError);
       expect(String(rejections[0])).toMatch(/err\.text is not a function/);

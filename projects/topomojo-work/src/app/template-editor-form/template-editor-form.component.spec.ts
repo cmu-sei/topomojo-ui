@@ -204,7 +204,7 @@ describe('TemplateEditorFormComponent', () => {
     await flush();
     await edit(user, screen.getByLabelText('Description'), 'Changed');
 
-    // Current behavior; see the defects list.
+    // Current behavior.
     expect(errors).toEqual([failure]);
     expect(templateApi.update).toHaveBeenCalledTimes(1);
   });

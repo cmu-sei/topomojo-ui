@@ -329,7 +329,7 @@ describe('UserBrowserComponent', () => {
 
     await user.click(admins);
     await settle(fixture);
-    // Current behavior; see the defects list.
+    // Current behavior.
     expect(searches[2]).toEqual(expect.objectContaining({ filter: [''] }));
   });
 

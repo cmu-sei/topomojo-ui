@@ -262,7 +262,7 @@ describe('UserService', () => {
     tokenState$.next(AuthTokenState.expired);
     await flush();
 
-    // Current behavior; see the defects list.
+    // Current behavior.
     expect(errors).toEqual([failure]);
     expect(profileApi.logout).toHaveBeenCalledTimes(1);
     expect(auth.expireToken).not.toHaveBeenCalled();

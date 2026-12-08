@@ -270,7 +270,7 @@ describe('WorkspaceEditorComponent', () => {
     expect(stub(TemplatesEditorStubComponent).workspace.id).toBe('ws-1');
     expect(stub(SettingsEditorStubComponent)).toBeUndefined();
     expect(workspaceApi.load).toHaveBeenCalledTimes(1);
-    // Current behavior; see the defects list.
+    // Current behavior.
     expect(config.getLocal().last).toBe('topo/ws-1/settings');
   });
 

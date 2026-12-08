@@ -204,7 +204,7 @@ describe('ChallengeEditorComponent', () => {
     await user.click(screen.getByRole('button', { name: 'Save your challenge configuration.' }));
     await vi.advanceTimersByTimeAsync(0);
 
-    // Current behavior; see the defects list.
+    // Current behavior.
     expect(errors).toEqual([failure]);
   });
 

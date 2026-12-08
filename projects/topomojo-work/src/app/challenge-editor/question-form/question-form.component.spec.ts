@@ -231,7 +231,7 @@ describe('QuestionFormComponent', () => {
 
     await user.click(within(questionBlock(1)).getByRole('button', { name: 'Move Up' }));
 
-    // Current behavior; see the defects list.
+    // Current behavior.
     expect(texts(form)).toEqual(['Second?', 'First?', 'Third?']);
   });
 });

@@ -311,7 +311,7 @@ describe('DocumentEditorComponent', () => {
       fixture.detectChanges();
       await vi.advanceTimersByTimeAsync(10000);
 
-      // Current behavior; see the defects list.
+      // Current behavior.
       expect(documentApi.updateDocument).not.toHaveBeenCalled();
     });
   });
@@ -657,7 +657,7 @@ describe('DocumentEditorComponent', () => {
     it('renders tables with the app table renderer', async () => {
       const html = await preview('| Left | Center | Right |\n| :--- | :---: | ---: |\n| **b** | `c` | [l](http://x) |');
 
-      // Current behavior; see the defects list.
+      // Current behavior.
       expect(html.innerHTML).toBe(
         '<table class="table table-striped"><thead><tr><th>Left</th><th>Center</th><th>Right</th></tr></thead>' +
         '<tbody><tr><td>**b**</td><td>`c`</td><td>[l](http://x)</td></tr></tbody></table>',
@@ -672,7 +672,7 @@ describe('DocumentEditorComponent', () => {
     it('renders images with the app image renderer', async () => {
       const html = await preview('![a diagram](img/d.png "T")');
 
-      // Current behavior; see the defects list.
+      // Current behavior.
       expect(html.innerHTML).toBe('<p></p><div class="text-center"><img class="img-fluid rounded" src="img/d.png" alt="a diagram"></div><p></p>\n');
     });
 
@@ -700,7 +700,7 @@ describe('DocumentEditorComponent', () => {
     it('renders blockquotes with the app blockquote renderer', async () => {
       const html = await preview('> quoted **text**');
 
-      // Current behavior; see the defects list.
+      // Current behavior.
       expect(html.innerHTML).toBe('<blockquote class="blockquote"><p></p><p>quoted <strong>text</strong></p>\n<p></p></blockquote>');
     });
 

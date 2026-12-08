@@ -29,7 +29,7 @@ describe('ConsoleService', () => {
   it('requests the console by name from api/console (current behavior)', () => {
     const responses = recordEmissions(api.getByName('gs-1', 'kali'));
 
-    // Current behavior; see the defects list.
+    // Current behavior.
     const req = http.expectOne(`${TEST_API}/console/gs-1/kali`);
     expect(req.request.method).toBe('GET');
     req.flush({ id: 'vm-1' });

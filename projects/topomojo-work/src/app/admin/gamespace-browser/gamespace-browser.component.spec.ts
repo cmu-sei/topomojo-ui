@@ -465,7 +465,7 @@ describe('GamespaceBrowserComponent', () => {
 
     expect(screen.getAllByRole('button', { name: 'Favorite gamespace' })).toHaveLength(3);
     expect(ids(container)).toEqual(['bbbbbbbb', 'aaaaaaaa', 'cccccccc']);
-    // Current behavior; see the defects list.
+    // Current behavior.
     expect(errors).toEqual([failure]);
   });
 });

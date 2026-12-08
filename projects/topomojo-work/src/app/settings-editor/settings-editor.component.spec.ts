@@ -250,7 +250,7 @@ describe('SettingsEditorComponent', () => {
     expect(errorDiv().errors).toEqual([failure]);
 
     await edit('Tags', 'web');
-    // Current behavior; see the defects list.
+    // Current behavior.
     expect(workspaceApi.update).toHaveBeenCalledTimes(1);
   });
 
@@ -336,7 +336,7 @@ describe('SettingsEditorComponent', () => {
     // rxjs reports the unhandled error from a (fake) setTimeout.
     await vi.advanceTimersByTimeAsync(0);
 
-    // Current behavior; see the defects list.
+    // Current behavior.
     expect(errors).toEqual([failure]);
     expect(errorDiv().errors).toEqual([]);
     expect(clipboard.copyToClipboard).not.toHaveBeenCalled();
@@ -403,7 +403,7 @@ describe('SettingsEditorComponent', () => {
   it('shows the manager controls whatever the collaborators can manage (current behavior)', async () => {
     await renderEditor({ workspace: workspace({ workers: [worker('u-2', 'Grace Hopper', false)] }) });
 
-    // Current behavior; see the defects list.
+    // Current behavior.
     expect(screen.getByRole('button', { name: 'Delete' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Generate invitation' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Remove' })).toBeEnabled();
