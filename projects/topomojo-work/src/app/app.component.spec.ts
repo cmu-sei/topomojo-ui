@@ -13,6 +13,7 @@ import { ThemeService } from './theme.service';
 import { renderComponent } from './test-utils/render-component';
 import { TEST_API } from './test-utils/default-test-providers';
 import { activatedRouteStub } from './test-utils/activated-route';
+import { fakeCssSupports } from './test-utils/css-supports';
 
 describe('AppComponent', () => {
   const root = document.documentElement;
@@ -25,10 +26,9 @@ describe('AppComponent', () => {
   });
 
   // jsdom has no CSS global; AppComponent calls CSS.supports() to validate the brand color.
-  function stubCssSupports(supported: boolean) {
-    const supports = vi.fn((_property: string, _value: string) => supported);
-    vi.stubGlobal('CSS', { supports });
-    return supports;
+  function spyOnCssSupports() {
+    fakeCssSupports();
+    return vi.spyOn(CSS, 'supports');
   }
 
   async function renderApp(settings: Partial<Settings> = {}, queryParams = {}) {
@@ -67,11 +67,11 @@ describe('AppComponent', () => {
 
   /**
    * Verifies: a brand color the browser accepts is set as --brand-color on <html>.
-   * Interacts with: ConfigService.settings (stubbed), CSS.supports (stubbed: supported).
+   * Interacts with: ConfigService.settings (stubbed), CSS.supports (faked with jsdom's style parser, spied).
    * Data: brandColor #0a6e4f.
    */
   it('applies a valid brand color', async () => {
-    const supports = stubCssSupports(true);
+    const supports = spyOnCssSupports();
     const { http } = await renderApp({ brandColor: '#0a6e4f' });
     http.expectOne(`${TEST_API}/theme`).flush({ backgroundUrl: null });
 
@@ -81,11 +81,11 @@ describe('AppComponent', () => {
 
   /**
    * Verifies: a brand color the browser rejects is ignored, keeping the built-in default.
-   * Interacts with: ConfigService.settings (stubbed), CSS.supports (stubbed: unsupported).
+   * Interacts with: ConfigService.settings (stubbed), CSS.supports (faked with jsdom's style parser).
    * Data: brandColor 'not-a-color'.
    */
   it('ignores a brand color the browser does not accept', async () => {
-    stubCssSupports(false);
+    spyOnCssSupports();
     const { http } = await renderApp({ brandColor: 'not-a-color' });
     http.expectOne(`${TEST_API}/theme`).flush({ backgroundUrl: null });
 
@@ -94,11 +94,11 @@ describe('AppComponent', () => {
 
   /**
    * Verifies: with no brand color set, nothing is checked or applied.
-   * Interacts with: ConfigService.settings (stubbed), CSS.supports (stubbed).
+   * Interacts with: ConfigService.settings (stubbed), CSS.supports (faked, spied).
    * Data: no brandColor.
    */
   it('leaves the brand color alone when none is configured', async () => {
-    const supports = stubCssSupports(true);
+    const supports = spyOnCssSupports();
     const { http } = await renderApp();
     http.expectOne(`${TEST_API}/theme`).flush({ backgroundUrl: null });
 
