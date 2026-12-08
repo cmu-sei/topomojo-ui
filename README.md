@@ -21,6 +21,7 @@ Test helpers live in `projects/topomojo-work/src/app/test-utils/`; launchpoint h
 - `render-component.ts` renders a component with the project's default providers (`default-test-providers.ts`), forms and an empty router. Every API service and every app service that reaches the network, the browser or a timer is an `unstubbed()` placeholder there: a test passes a typed stub for what it uses (`satisfies ApiStub<WorkspaceService>` from `api-stub.ts`, `satisfies Pick<NotificationService, ...>`), and a placeholder that is touched throws an error naming the member.
 - `signed-in-user.ts` provides the real `UserService` over a stubbed `AuthService` and `ProfileService.register`, for tests of what each role sees.
 - `fake-hub-connection.ts` replaces the SignalR connection; `activated-route.ts`, `record-emissions.ts`, `unhandled-rx-errors.ts` and `file-list.ts` are small shared helpers.
+- Fakes for what jsdom can't run, one file each: `fake-monaco-editor.ts` (the Monaco editor component and editor), `fake-console.ts` (the Console Forge console), `pico-css-fetch.ts`, `resize-observer.ts`, `css-supports.ts`, `element-scroll.ts`, `object-url.ts`, `user-event-clipboard.ts` and `window-errors.ts`.
 
 `vitest.config.ts` and each project's `src/test-setup.ts` hold the shared runner settings; the setup file fails any test that logs `console.error`. Work's `test` target also loads these setup files for what jsdom or the test build lacks:
 
