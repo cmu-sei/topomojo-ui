@@ -9,10 +9,12 @@ import { screen, within } from '@testing-library/angular';
 import userEvent from '@testing-library/user-event';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { MarkdownModule } from 'ngx-markdown';
-import { BehaviorSubject, Observable, of, Subject } from 'rxjs';
+import { BehaviorSubject, Observable, of, Subject, throwError } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
 import { renderComponent } from '../test-utils/render-component';
 import { apiUser, signedInUserProviders } from '../test-utils/signed-in-user';
-import { ApiStub } from '../test-utils/api-stub';
+import { ApiStub, endpointStub } from '../test-utils/api-stub';
+import { captureUnhandledRxErrors, flush } from '../test-utils/unhandled-rx-errors';
 import { ApiUser, GameState, TimeWindow, Vm, VmState } from '../api/gen/models';
 import { GamespaceService } from '../api/gamespace.service';
 import { VmService } from '../api/vm.service';
@@ -200,6 +202,35 @@ describe('GamespaceStateComponent', () => {
 
     expect(screen.queryByRole('heading', { name: 'Gamespace Resources' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Deploy' })).not.toBeInTheDocument();
+  });
+
+  /**
+   * Verifies: a failed Deploy or Destroy clears the spinner and leaves the controls as they were, shows no
+   * message, and the error escapes unhandled (current behavior).
+   * Interacts with: the real ConfirmButtonComponent, GamespaceService.start/stop (fail), captureUnhandledRxErrors.
+   * Data: an active gamespace without VMs (Deploy) or with VMs (Destroy); the request fails with a 500.
+   */
+  it.each([
+    { button: 'Deploy', method: 'start' as const, vms: [] as VmState[] },
+    { button: 'Destroy', method: 'stop' as const, vms: [vmState('kali')] },
+  ])('lets a failed $button escape unhandled (current behavior)', async ({ button, method, vms }) => {
+    const errors = captureUnhandledRxErrors();
+    const failure = new HttpErrorResponse({ status: 500, statusText: 'Server Error' });
+    const { user, container, gamespaceApi } = await renderState({
+      game: gameState({ vms }),
+      gamespaceApi: endpointStub(GamespaceService, method, vi.fn(() => throwError(() => failure))),
+    });
+
+    await user.click(screen.getByRole('button', { name: button }));
+    await user.click(screen.getByRole('button', { name: 'Confirm' }));
+    await flush();
+
+    expect(gamespaceApi[method]).toHaveBeenCalledExactlyOnceWith('gs-1');
+    // Current behavior; see the defects list.
+    expect(errors).toEqual([failure]);
+    expect(container.querySelector('app-spinner')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: button })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   describe('orphaned-VM notice', () => {

@@ -32,6 +32,9 @@ const runningVm: Vm = {
 
 const actor = { id: 'user-2', name: 'Other User', color: 'blue' };
 
+/** The VmState the API's VmController broadcasts with each VM event. */
+const vmEventModel = (id: string, isRunning = true) => ({ id, name: 'Ubuntu', isolationId: 'workspace-id', isRunning });
+
 describe('VmControllerComponent', () => {
   beforeEach(() => {
     // Date too: debounceTime measures the idle time with Date.now().
@@ -305,27 +308,28 @@ describe('VmControllerComponent', () => {
    * Verifies: a hub event for this VM reloads it; a VM.DELETE event drops the VM and loads the template's VM
    * instead; a VM.DEPLOY event for the template reloads; events for other VMs are ignored.
    * Interacts with: NotificationService.vmEvents (a Subject), VmService.load/getTemplateVm.
-   * Data: events for VM 123, VM 999 and the template tmpl-1.
+   * Data: the VmState payloads the API broadcasts: VM.STOP for VM 999 and 123, VM.DELETE for 123, VM.DEPLOY for tmpl-1.
    */
   it('reloads on hub events for its VM or template', async () => {
     const { vmApi, vmEvents, settle } = await renderController();
     expect(vmApi.load).toHaveBeenCalledTimes(1);
 
-    vmEvents.next({ action: 'VM.STATE', actor, model: { id: '999' } });
+    vmEvents.next({ action: 'VM.STOP', actor, model: vmEventModel('999', false) });
     await settle();
     expect(vmApi.load).toHaveBeenCalledTimes(1);
 
-    vmEvents.next({ action: 'VM.STATE', actor, model: { id: '123' } });
+    vmEvents.next({ action: 'VM.STOP', actor, model: vmEventModel('123', false) });
     await settle();
     expect(vmApi.load).toHaveBeenCalledTimes(2);
 
-    vmEvents.next({ action: 'VM.DELETE', actor, model: { id: '123' } });
+    vmEvents.next({ action: 'VM.DELETE', actor, model: vmEventModel('123', false) });
     await settle();
     expect(vmApi.load).toHaveBeenCalledTimes(2);
     expect(vmApi.getTemplateVm).toHaveBeenCalledExactlyOnceWith('tmpl-1');
     expect(controlButtons()).toEqual(['refresh', 'deploy']);
 
-    vmEvents.next({ action: 'VM.DEPLOY', actor, model: { id: 'tmpl-1' } });
+    // VM.DEPLOY carries the template's id (VmController.Deploy).
+    vmEvents.next({ action: 'VM.DEPLOY', actor, model: vmEventModel('tmpl-1') });
     await settle();
     expect(vmApi.getTemplateVm).toHaveBeenCalledTimes(2);
   });
@@ -341,7 +345,7 @@ describe('VmControllerComponent', () => {
     fixture.destroy();
 
     expect(vmEvents.observed).toBe(false);
-    vmEvents.next({ action: 'VM.STATE', actor, model: { id: '123' } });
+    vmEvents.next({ action: 'VM.STOP', actor, model: vmEventModel('123', false) });
     await vi.advanceTimersByTimeAsync(300);
     expect(vmApi.load).toHaveBeenCalledTimes(1);
   });
