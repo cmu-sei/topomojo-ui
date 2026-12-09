@@ -19,6 +19,7 @@
     "@angular/platform-browser-dynamic": "^21.2.26",
     "@angular/router": "^21.2.26",
     "@cmusei/console-forge": "^0.22.1",
+    "@cmusei/crucible-common": "^0.8.1",
     "@fortawesome/angular-fontawesome": "^4.0.0",
     "@fortawesome/fontawesome-svg-core": "^7.3.1",
     "@fortawesome/free-brands-svg-icons": "^7.3.1",
@@ -30,7 +31,7 @@
     "emoji-toolkit": "^10.0.0",
     "jquery": "^3.7.1",
     "jquery-ui": "^1.14.2",
-    "marked": "^18.2.0",
+    "marked": "^18.2.1",
     "marked-smartypants": "^1.1.9",
     "ngx-bootstrap": "^21.2.2",
     "ngx-markdown": "^21.3.0",
@@ -41,8 +42,8 @@
     "zone.js": "~0.16.3"
   },
   "devDependencies": {
-    "@angular/build": "^21.2.30",
-    "@angular/cli": "^21.2.30",
+    "@angular/build": "^21.2.31",
+    "@angular/cli": "^21.2.31",
     "@angular/compiler-cli": "^21.2.26",
     "@types/jasmine": "~4.3.0",
     "concurrently": "^9.1.0",
