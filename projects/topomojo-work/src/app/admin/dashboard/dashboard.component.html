@@ -18,7 +18,8 @@
   Memory, CPU, and storage in use on the hypervisor TopoMojo deploys to. Other apps sharing the hypervisor count
   toward these figures.
 </div>
-<ng-container *ngIf="capacity | async as c; else capacityUnavailable">
+<ng-container *ngIf="capacity | async as view; else capacityLoading">
+<ng-container *ngIf="$any(view).data as c; else capacityUnavailable">
   <table class="table table-sm capacity mb-2">
     <thead>
       <tr>
@@ -35,13 +36,13 @@
         </td>
         <td>
           <ng-container
-            *ngTemplateOutlet="usage; context: { percent: percent(n.memoryUsedMb, n.memoryTotalMb), label: 'Memory on ' + n.name }"
+            *ngTemplateOutlet="usage; context: { percent: percent(n.memoryUsedMb, n.memoryTotalMb), available: n.available, label: 'Memory on ' + n.name }"
           ></ng-container>
-          <small>{{ percent(n.memoryUsedMb, n.memoryTotalMb) }}% · {{ gb(n.memoryUsedMb) }} of {{ gb(n.memoryTotalMb) }} GB</small>
+          <small>{{ percent(n.memoryUsedMb, n.memoryTotalMb) }}% · {{ size(n.memoryUsedMb) }} of {{ size(n.memoryTotalMb) }}</small>
         </td>
         <td>
           <ng-container
-            *ngTemplateOutlet="usage; context: { percent: n.cpuUsagePercent, label: 'CPU on ' + n.name }"
+            *ngTemplateOutlet="usage; context: { percent: n.cpuUsagePercent, available: n.available, label: 'CPU on ' + n.name }"
           ></ng-container>
           <small>{{ n.cpuUsagePercent | number:'1.0-0' }}% · {{ n.cpuCores }} cores</small>
         </td>
@@ -65,37 +66,42 @@
         </td>
         <td>
           <ng-container
-            *ngTemplateOutlet="usage; context: { percent: percent(s.usedMb, s.totalMb), label: 'Storage ' + s.name }"
+            *ngTemplateOutlet="usage; context: { percent: percent(s.usedMb, s.totalMb), available: s.available, label: 'Storage ' + s.name }"
           ></ng-container>
-          <small>{{ percent(s.usedMb, s.totalMb) }}% · {{ gb(s.usedMb) }} of {{ gb(s.totalMb) }} GB</small>
+          <small>{{ percent(s.usedMb, s.totalMb) }}% · {{ size(s.usedMb) }} of {{ size(s.totalMb) }}</small>
         </td>
       </tr>
     </tbody>
   </table>
   <div *ngIf="c.poolMemoryFreeMb != null" class="mb-1">
-    <small>Resource pool limit: {{ gb(c.poolMemoryFreeMb) }} GB of memory left.</small>
+    <small>Resource pool limit: {{ size(c.poolMemoryFreeMb) }} of memory left.</small>
   </div>
   <div class="d-flex align-items-center">
-    <small class="text-muted mr-2">{{ providerName(c.provider) }} · as of {{ asOf(c.asOf) }}</small>
+    <small class="text-muted mr-2">{{ providerName(c.provider) }} · as of {{ c.asOf | date:'h:mm a z' }}</small>
     <button class="btn btn-link btn-sm p-0" (click)="refreshCapacity()">Refresh</button>
   </div>
+  <small class="text-muted d-block">The API caches these figures, so they can be up to 30 seconds old.</small>
 </ng-container>
 <ng-template #capacityUnavailable>
   <div class="text-muted mx-4">
-    Hypervisor figures are unavailable.
+    Hypervisor figures are unavailable. {{ $any(view).error }}
     <button class="btn btn-link btn-sm p-0 ml-1" (click)="refreshCapacity()">Retry</button>
   </div>
 </ng-template>
-<ng-template #usage let-percent="percent" let-label="label">
+</ng-container>
+<ng-template #capacityLoading>
+  <div class="text-muted mx-4">Loading…</div>
+</ng-template>
+<ng-template #usage let-percent="percent" let-available="available" let-label="label">
   <div
     class="progress"
     role="progressbar"
     [attr.aria-label]="label"
     aria-valuemin="0"
     aria-valuemax="100"
-    [attr.aria-valuenow]="percent"
+    [attr.aria-valuenow]="clamp(percent)"
   >
-    <div class="progress-bar" [ngClass]="level(percent)" [style.width.%]="percent"></div>
+    <div class="progress-bar" [ngClass]="level(percent, available)" [style.width.%]="clamp(percent)"></div>
   </div>
 </ng-template>
 
