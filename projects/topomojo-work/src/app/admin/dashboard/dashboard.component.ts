@@ -2,11 +2,15 @@
 // Released under a 3 Clause BSD-style license. See LICENSE.md in the project root.
 
 import { Component, OnInit } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { faMailBulk, faPaperPlane, faInfoCircle, faSortUp, faSortDown } from '@fortawesome/free-solid-svg-icons';
-import { BehaviorSubject, interval, merge, Observable } from 'rxjs';
-import { debounceTime, switchMap } from 'rxjs/operators';
-import { AdminService } from '../../api/admin.service';
+import { BehaviorSubject, interval, merge, Observable, of } from 'rxjs';
+import { catchError, debounceTime, map, switchMap } from 'rxjs/operators';
+import { AdminService, HypervisorCapacity } from '../../api/admin.service';
 import { CachedConnection, JanitorReport } from '../../api/gen/models';
+
+// The async pipe yields null before the first emission, so null means loading.
+export type CapacityView = { data: HypervisorCapacity } | { error: string };
 
 @Component({
     selector: 'app-dashboard',
@@ -17,6 +21,8 @@ import { CachedConnection, JanitorReport } from '../../api/gen/models';
 export class DashboardComponent implements OnInit {
   refresh$ = new BehaviorSubject<boolean>(true);
   connections!: Observable<CachedConnection[]>;
+  capacityRefresh$ = new BehaviorSubject<boolean>(true);
+  capacity!: Observable<CapacityView>;
   importResult!: Observable<string[]>;
   janitorResult!: Observable<JanitorReport[]>;
   janitorReports: JanitorReport[] = [];
@@ -39,6 +45,64 @@ export class DashboardComponent implements OnInit {
       debounceTime(500),
       switchMap(() => api.listConnections())
     );
+
+    this.capacity = merge(
+      this.capacityRefresh$,
+      interval(60000)
+    ).pipe(
+      debounceTime(500),
+      switchMap(() => api.getCapacity().pipe(
+        map((data): CapacityView => ({ data })),
+        catchError((err: HttpErrorResponse) => {
+          console.error('Hypervisor capacity read failed', err);
+          return of<CapacityView>({ error: this.describeError(err) });
+        })
+      ))
+    );
+  }
+
+  refreshCapacity(): void {
+    this.capacityRefresh$.next(true);
+  }
+
+  describeError(err: HttpErrorResponse): string {
+    if (!err?.status) {
+      return 'The API could not be reached.';
+    }
+    if (err.status === 401 || err.status === 403) {
+      return `Not authorized (HTTP ${err.status}).`;
+    }
+    return `The API returned HTTP ${err.status}.`;
+  }
+
+  percent(used: number, total: number): number {
+    return total > 0 ? Math.round(used * 100 / total) : 0;
+  }
+
+  // Bar width and aria-valuenow stay within 0-100; vSphere CPU can exceed nominal (turbo).
+  clamp(percent: number): number {
+    return Math.min(100, Math.max(0, percent || 0));
+  }
+
+  // Bootstrap contextual class for a usage bar. Unavailable hosts get a neutral bar.
+  level(percent: number, available = true): string {
+    if (!available) {
+      return 'bg-secondary';
+    }
+    return percent >= 90 ? 'bg-danger' : percent >= 75 ? 'bg-warning' : 'bg-success';
+  }
+
+  // Megabytes as GB, or TB at 1024 GB and above.
+  size(mb: number): string {
+    const gb = mb / 1024;
+    if (gb >= 1024) {
+      return `${(gb / 1024).toFixed(1)} TB`;
+    }
+    return `${gb.toFixed(gb >= 100 ? 0 : 1)} GB`;
+  }
+
+  providerName(provider: string): string {
+    return ({ proxmox: 'Proxmox', vsphere: 'vSphere', mock: 'Mock' } as Record<string, string>)[provider] ?? provider;
   }
 
   ngOnInit(): void {
