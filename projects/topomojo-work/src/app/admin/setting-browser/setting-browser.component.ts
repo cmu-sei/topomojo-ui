@@ -49,6 +49,7 @@ export class SettingBrowserComponent implements OnInit {
       return;
     }
 
+    const savedPreview = this.previewUrl;
     const localPreview = URL.createObjectURL(file);
     this.previewUrl = localPreview;
 
@@ -62,8 +63,10 @@ export class SettingBrowserComponent implements OnInit {
         URL.revokeObjectURL(localPreview);
       },
       error: (err) => {
+        this.previewUrl = savedPreview;
         this.uploading = false;
         this.error = `Upload failed (${err.status} ${err.statusText}).`;
+        URL.revokeObjectURL(localPreview);
       },
     });
 

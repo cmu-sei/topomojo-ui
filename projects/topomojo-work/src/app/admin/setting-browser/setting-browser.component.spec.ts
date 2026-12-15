@@ -135,24 +135,27 @@ describe('SettingBrowserComponent', () => {
   });
 
   /**
-   * Verifies: a failed upload reports its status while the preview keeps the unsaved local image and its
-   * object URL is not freed (current behavior).
+   * Verifies: a failed upload reports its status, puts the preview back to the saved background (or none) and
+   * frees the local image's object URL.
    * Interacts with: AdminService.uploadBackground (fails), URL.createObjectURL/revokeObjectURL (fakeObjectUrls).
-   * Data: bg.png; a 413 Payload Too Large.
+   * Data: bg.png; a 413 Payload Too Large; no saved background, then saved.png.
    */
-  it('keeps the unsaved local preview after a failed upload (current behavior)', async () => {
+  it.each([
+    { saved: null, background: 'none', name: 'No background selected' },
+    { saved: 'http://test-api/bg/saved.png', background: 'url("http://test-api/bg/saved.png")', name: 'Selected background preview' },
+  ])('restores the saved preview after a failed upload (saved: $saved)', async ({ saved, background, name }) => {
     const urls = fakeObjectUrls();
     await renderSettings({
+      getTheme: () => of({ backgroundUrl: saved }),
       uploadBackground: () => throwError(() => new HttpErrorResponse({ status: 413, statusText: 'Payload Too Large' })),
     });
 
     await userEvent.setup().upload(input(), png());
 
     expect(screen.getByRole('alert')).toHaveTextContent('Upload failed (413 Payload Too Large).');
-    // Current behavior.
-    expect(preview().style.backgroundImage).toBe('url("blob:test/1")');
-    expect(urls.revokeObjectURL).not.toHaveBeenCalled();
-    expect(document.documentElement).not.toHaveClass('has-bg-image');
+    expect(preview().style.backgroundImage).toBe(background);
+    expect(preview()).toHaveAccessibleName(name);
+    expect(urls.revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:test/1');
   });
 
   /**
