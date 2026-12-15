@@ -68,26 +68,21 @@ export class IsoManagerComponent implements OnInit, OnChanges {
 
   progress(e: HttpEvent<any>, f: File): void {
     if (e.type !== HttpEventType.UploadProgress) { return; }
-    const progress = Math.ceil(e.loaded / (e.total || e.loaded) * 100);
-    const item = this.pending.find(i => i.name === f.name);
-    if (!!item) {
-      item.progress = progress;
-      item.error = undefined;
-    } else {
-      this.pending.push({
-        name: f.name,
-        progress
-      });
-    }
+    this.setRow(f, Math.ceil(e.loaded / (e.total || e.loaded) * 100));
   }
 
   markFailed(f: File, error: Error): void {
+    this.setRow(f, 0, error);
+  }
+
+  // Updates the file's row, adding it if it isn't listed yet. Progress clears an earlier failure.
+  private setRow(f: File, progress: number, error?: Error): void {
     const item = this.pending.find(i => i.name === f.name);
     if (!!item) {
-      item.progress = 0;
+      item.progress = progress;
       item.error = error;
     } else {
-      this.pending.push({ name: f.name, progress: 0, error });
+      this.pending.push({ name: f.name, progress, error });
     }
   }
 
