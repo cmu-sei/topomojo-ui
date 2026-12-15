@@ -69,6 +69,8 @@ export class DocumentEditorComponent implements OnInit, OnChanges, AfterViewInit
   private editorWriteable$ = new Subject<boolean>();
   private editing = false;
   private applyingRemoteEdits = false;
+  // The latest local edit not yet sent by a save, with the document it was typed in.
+  private unsaved?: { id: string; text: string };
   private subs: Subscription[] = [];
 
   constructor(
@@ -96,6 +98,7 @@ export class DocumentEditorComponent implements OnInit, OnChanges, AfterViewInit
       this.save$
     ).pipe(
       filter(b => !!b && !this.readOnly),
+      tap(() => this.unsaved = undefined),
       switchMap(() => api.updateDocument(this.summary.id, this.doctext)),
       mergeMap(() => timer(0, 4000).pipe(
         map(i => !(i % 2)),
@@ -184,6 +187,7 @@ export class DocumentEditorComponent implements OnInit, OnChanges, AfterViewInit
   }
 
   ngOnDestroy(): void {
+    this.saveUnsaved();
     this.hub.cursorChanged([]);
     this.subs.forEach(s => s.unsubscribe());
   }
@@ -194,7 +198,18 @@ export class DocumentEditorComponent implements OnInit, OnChanges, AfterViewInit
   }
 
   ngOnChanges(changes: SimpleChanges): void {
+    this.saveUnsaved();
     this.docid$.next(changes.summary.currentValue.id);
+  }
+
+  // Saves an edit the autosave hasn't sent yet to the document it was typed in, before another document loads or
+  // the editor closes.
+  private saveUnsaved(): void {
+    if (!this.unsaved) { return; }
+    const { id, text } = this.unsaved;
+    this.unsaved = undefined;
+    this.dirty$.next(false);
+    this.api.updateDocument(id, text).subscribe();
   }
 
   insertImage(text: string): void {
@@ -241,6 +256,8 @@ export class DocumentEditorComponent implements OnInit, OnChanges, AfterViewInit
       if (event.isFlush || this.applyingRemoteEdits) {
         return;
       }
+
+      this.unsaved = { id: this.summary.id, text: this.doctext };
 
       // this.emitLocalChange(event);
       this.edits$.next({

@@ -295,11 +295,12 @@ describe('DocumentEditorComponent', () => {
     });
 
     /**
-     * Verifies: an edit not yet autosaved when another workspace starts loading is not saved, to either workspace (current behavior).
+     * Verifies: an edit not yet autosaved when another workspace starts loading is saved at once to the document it
+     * was typed in, and not again to either workspace.
      * Interacts with: DocumentService (getDocument, updateDocument), FakeMonacoEditor.type.
      * Data: "!" typed into the unlocked first document, then a second workspace set 1 s later; 10 s pass.
      */
-    it('drops an unsaved edit when another workspace loads before the autosave', async () => {
+    it('saves an unsaved edit to its document when another workspace loads', async () => {
       const second = workspace('ws-2222-bbbb', 'Second');
       const { fixture, documentApi } = await renderEditor({ docs: { [WS.id]: 'first', [second.id]: 'second' } });
       const editor = await loadDocument(fixture);
@@ -309,10 +310,48 @@ describe('DocumentEditorComponent', () => {
 
       fixture.componentRef.setInput('summary', second);
       fixture.detectChanges();
+      expect(documentApi.updateDocument).toHaveBeenCalledExactlyOnceWith(WS.id, '!first');
       await vi.advanceTimersByTimeAsync(10000);
 
-      // Current behavior.
-      expect(documentApi.updateDocument).not.toHaveBeenCalled();
+      expect(documentApi.updateDocument).toHaveBeenCalledOnce();
+    });
+
+    /**
+     * Verifies: an edit not yet autosaved when the editor closes is saved to its document.
+     * Interacts with: DocumentService.updateDocument, FakeMonacoEditor.type, the fixture's destroy.
+     * Data: "!" typed into the unlocked document, then the editor destroyed 1 s later.
+     */
+    it('saves an unsaved edit when the editor closes', async () => {
+      const { fixture, documentApi } = await renderEditor({ docs: { [WS.id]: 'first' } });
+      const editor = await loadDocument(fixture);
+      await unlock(fixture);
+      editor.type('!');
+      await vi.advanceTimersByTimeAsync(1000);
+
+      fixture.destroy();
+
+      expect(documentApi.updateDocument).toHaveBeenCalledExactlyOnceWith(WS.id, '!first');
+    });
+
+    /**
+     * Verifies: an edit the autosave already sent is not saved again when another workspace loads.
+     * Interacts with: DocumentService (getDocument, updateDocument), FakeMonacoEditor.type.
+     * Data: "!" typed into the unlocked first document, autosaved after 5 s, then a second workspace set.
+     */
+    it('does not save an autosaved edit again when another workspace loads', async () => {
+      const second = workspace('ws-2222-bbbb', 'Second');
+      const { fixture, documentApi } = await renderEditor({ docs: { [WS.id]: 'first', [second.id]: 'second' } });
+      const editor = await loadDocument(fixture);
+      await unlock(fixture);
+      editor.type('!');
+      await vi.advanceTimersByTimeAsync(6000);
+      expect(documentApi.updateDocument).toHaveBeenCalledExactlyOnceWith(WS.id, '!first');
+
+      fixture.componentRef.setInput('summary', second);
+      fixture.detectChanges();
+      await vi.advanceTimersByTimeAsync(10000);
+
+      expect(documentApi.updateDocument).toHaveBeenCalledOnce();
     });
   });
 
