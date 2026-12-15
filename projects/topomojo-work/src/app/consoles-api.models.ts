@@ -29,4 +29,3 @@ export type VmQuestion = Omit<Partial<Api.VmQuestion>, 'choices'> & { choices?: 
 export type VmQuestionChoice = Partial<Api.VmQuestionChoice>;
 export type VmTask = Partial<Api.VmTask>;
 export type KeyValuePair = Partial<Api.KeyValuePair>;
-export type VmAnswer = Partial<Api.VmAnswer>;
