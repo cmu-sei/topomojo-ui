@@ -70,18 +70,17 @@ describe('AuthGuard', () => {
   });
 
   /**
-   * Verifies: every token state except valid is treated as signed out, an expiring token included (current behavior).
+   * Verifies: every token state except valid is treated as signed out, an expiring token included.
    * Interacts with: AuthService.tokenState$ (stubbed), the real router's parseUrl.
    * Data: unknown, expiring and expired tokens; navigating to /topo/ws1/settings.
    */
   it.each([AuthTokenState.unknown, AuthTokenState.expiring, AuthTokenState.expired])(
-    'sends a user with a %s token to login (current behavior)',
+    'sends a user with a %s token to login',
     async (token) => {
       const { guard } = setup(token);
 
       const value = await first(guard.canActivate(route, at('/topo/ws1/settings')));
 
-      // Current behavior for expiring.
       expect(value.toString()).toBe('/login');
     },
   );

@@ -208,12 +208,12 @@ describe('UserBrowserComponent', () => {
   });
 
   /**
-   * Verifies: an administrator's own row offers every role, so an admin can change any admin's role,
-   * their own included (no gate in the page).
+   * Verifies: an administrator's row offers every role, so an admin can change any admin's role, their own
+   * included.
    * Interacts with: the role group.
    * Data: Ada (administrator) opened; Admin and Disabled both offered.
    */
-  it('offers every role for an administrator, with no gate', async () => {
+  it('offers every role for an administrator, their own included', async () => {
     const { fixture, user, container } = await renderUsers();
 
     const ada = await open(container, 'Ada', user, fixture);
