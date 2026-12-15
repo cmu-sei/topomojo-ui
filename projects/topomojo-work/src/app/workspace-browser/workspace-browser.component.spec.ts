@@ -70,7 +70,6 @@ describe('WorkspaceBrowserComponent', () => {
     list?: (search: Search) => Observable<WorkspaceSummary[]>;
     favoriteWorkspace?: (id: string) => Observable<void>;
     unfavoriteWorkspace?: (id: string) => Observable<void>;
-    reportErrorsOnly?: boolean;
   }
 
   async function renderBrowser(options: RenderOptions = {}) {
@@ -98,13 +97,6 @@ describe('WorkspaceBrowserComponent', () => {
         // The real ConfigService keeps browse mode and term in localStorage; seed it before the browser reads it.
         ...(local ? [provideEnvironmentInitializer(() => inject(ConfigService).updateLocal(local))] : []),
       ],
-      // A test that pins an error reaching Angular's ErrorHandler lets it log there, as the app does,
-      // instead of TestBed rethrowing it as an unhandled error.
-      configureTestBed: (tb) => {
-        if (options.reportErrorsOnly) {
-          tb.configureTestingModule({ rethrowApplicationErrors: false });
-        }
-      },
     });
     const settle = async () => {
       await vi.advanceTimersByTimeAsync(150);
@@ -389,28 +381,40 @@ describe('WorkspaceBrowserComponent', () => {
   });
 
   /**
-   * Verifies: a failed list request is reported to Angular's error handler and later refreshes no longer
-   * reload the list (current behavior).
-   * Interacts with: WorkspaceService.list (errors), the async pipe, the refresh button.
-   * Data: list fails with a 500.
+   * Verifies: a failed list load shows an empty list with a message in that view, and the next refresh
+   * loads the list again and clears the message.
+   * Interacts with: WorkspaceService.list (fails once for the view's filter), the refresh button, the card
+   * children (stubs).
+   * Data: the workspace view (filter 'my') and the gamespace view (filter 'play'); the first load fails with a
+   * 500, then one workspace 'Alpha Lab' comes back.
    */
-  it('stops reloading after a failed list request (current behavior)', async () => {
-    const logged: unknown[][] = [];
-    vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
-      logged.push(args);
+  it.each([
+    ['workspace', 'my', WorkspaceCardStubComponent],
+    ['gamespace', 'play', GamespaceCardStubComponent],
+  ] as const)('shows a failed %s list and loads it again on refresh', async (mode, filter, card) => {
+    let failed = false;
+    const { workspaceApi, settle, stubs } = await renderBrowser({
+      local: { browseMode: mode },
+      list: (search: Search) => {
+        if (search.filter?.includes(filter) && !failed) {
+          failed = true;
+          return throwError(() => new Error('500'));
+        }
+        return of([summary('ws-a', 'Alpha Lab')]);
+      },
     });
-    const failure = new Error('500');
-    const { workspaceApi, settle } = await renderBrowser({
-      list: () => throwError(() => failure),
-      reportErrorsOnly: true,
-    });
+    const message = `The ${mode} list could not be loaded.`;
+
+    expect(screen.getByText(message)).toBeInTheDocument();
+    expect(stubs<object>(card)).toEqual([]);
     const calls = workspaceApi.list.mock.calls.length;
 
     await userEvent.click(screen.getByRole('button', { name: /refresh/ }));
     await settle();
 
-    // Current behavior.
-    expect(workspaceApi.list).toHaveBeenCalledTimes(calls);
-    expect(logged).toEqual([['ERROR', failure]]);
+    expect(workspaceApi.list.mock.calls.length).toBeGreaterThan(calls);
+    expect(workspaceApi.list).toHaveBeenLastCalledWith(expect.objectContaining({ filter: [filter] }));
+    expect(screen.queryByText(message)).not.toBeInTheDocument();
+    expect(stubs<object>(card)).toHaveLength(1);
   });
 });
