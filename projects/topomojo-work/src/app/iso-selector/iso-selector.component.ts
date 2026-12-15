@@ -53,6 +53,7 @@ export class IsoSelectorComponent implements OnInit, OnChanges, OnDestroy {
   refresh$ = new BehaviorSubject<IsoDataFilter>({});
   files: IsoFileDisplay[] = [];
   loading = false;
+  loadFailed = false;
   filterLocal = true;
   term = '';
   sortColumn: 'name' | 'workspace' = 'name';
@@ -89,10 +90,18 @@ export class IsoSelectorComponent implements OnInit, OnChanges, OnDestroy {
       .pipe(
         debounceTime(500),
         tap(() => this.loading = true),
+        // Caught per load, so a failed load shows an empty list and the next refresh loads again.
         switchMap((model) =>
-          this.showWorkspaceContext
+          (this.showWorkspaceContext
             ? this.getAdminIsos(model.refresh)
             : this.workspaceSvc.getIsos(this.guid, model)
+          ).pipe(
+            tap(() => this.loadFailed = false),
+            catchError(() => {
+              this.loadFailed = true;
+              return of([]);
+            })
+          )
         ),
         map((files) => files.map((f) => this.parseIsoFile(f))),
         map((files) =>
@@ -107,17 +116,10 @@ export class IsoSelectorComponent implements OnInit, OnChanges, OnDestroy {
         ),
         switchMap((files) => this.enrichWithWorkspaceNames(files)),
       )
-      .subscribe({
-        next: (files) => {
-          this.allFiles = files;
-          this.loading = false;
-          this.applySort();
-        },
-        error: () => {
-          this.loading = false;
-          this.allFiles = [];
-          this.applySort();
-        },
+      .subscribe((files) => {
+        this.allFiles = files;
+        this.loading = false;
+        this.applySort();
       });
   }
 
