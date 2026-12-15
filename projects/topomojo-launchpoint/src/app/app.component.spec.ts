@@ -62,7 +62,7 @@ const running = (overrides: Partial<GameState> = {}) =>
   gameState({ startTime: at(-5 * 60_000), expirationTime: at(45_000), ...overrides });
 const ended = () => gameState({ startTime: at(-60 * 60_000), endTime: at(-60_000), expirationTime: at(-60_000) });
 
-type ApiStub = Pick<ApiService, 'login' | 'launch' | 'start' | 'stop' | 'complete' | 'invite' | 'enlist' | 'openConsole'>;
+type ApiStub = Pick<ApiService, 'login' | 'launch' | 'start' | 'complete' | 'invite' | 'enlist' | 'openConsole'>;
 type ApiMocks = { [K in keyof ApiStub]: Mock<ApiStub[K]> };
 
 function apiStub(overrides: Partial<ApiMocks> = {}): ApiMocks {
@@ -70,7 +70,6 @@ function apiStub(overrides: Partial<ApiMocks> = {}): ApiMocks {
     login: vi.fn<ApiStub['login']>(() => of({})),
     launch: vi.fn<ApiStub['launch']>(() => of(notStarted())),
     start: vi.fn<ApiStub['start']>(() => of(running())),
-    stop: vi.fn<ApiStub['stop']>(() => of(notStarted())),
     complete: vi.fn<ApiStub['complete']>(() => of(ended())),
     invite: vi.fn<ApiStub['invite']>(() => of({ id: 1, code: 'JOIN42' })),
     enlist: vi.fn<ApiStub['enlist']>(() => of({ gamespaceId: 'g2', token: 'tok' })),
@@ -377,24 +376,6 @@ describe('AppComponent', () => {
 
     expect(api.complete).toHaveBeenCalledWith(GAMESPACE_ID);
     expect(screen.getByText('Session Over')).toBeInTheDocument();
-  });
-
-  /**
-   * Verifies: stop() stops the gamespace and shows the state the API returns (no control in the template
-   * calls it, so the test calls the public method).
-   * Interacts with: ApiService.stop.
-   * Data: a running gamespace; stop answers with one not started.
-   */
-  it('stops the gamespace through stop()', async () => {
-    const state = running();
-    const api = apiStub({ launch: vi.fn(() => of(state)) });
-    const { fixture } = await renderApp({ params: { t: 'ticket-1', g: GAMESPACE_ID }, api });
-
-    fixture.componentInstance.stop(state);
-    fixture.detectChanges();
-
-    expect(api.stop).toHaveBeenCalledWith(GAMESPACE_ID);
-    expect(screen.getByRole('button', { name: /Deploy/ })).toBeInTheDocument();
   });
 
   /**

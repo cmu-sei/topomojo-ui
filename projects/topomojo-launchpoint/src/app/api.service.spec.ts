@@ -159,9 +159,7 @@ describe('ApiService', () => {
     it.each([
       ['launch', (api: ApiService) => api.launch('g1'), 'GET', `${API}/gamespace/g1`, null],
       ['start', (api: ApiService) => api.start('g1'), 'POST', `${API}/gamespace/g1/start`, null],
-      ['stop', (api: ApiService) => api.stop('g1'), 'POST', `${API}/gamespace/g1/stop`, null],
       ['complete', (api: ApiService) => api.complete('g1'), 'POST', `${API}/gamespace/g1/complete`, null],
-      ['delete', (api: ApiService) => api.delete('g1'), 'DELETE', `${API}/gamespace/g1`, null],
       ['invite', (api: ApiService) => api.invite('g1'), 'POST', `${API}/gamespace/g1/invite`, null],
       ['enlist', (api: ApiService) => api.enlist({ code: 'abc', name: 'Pat' }), 'PUT', `${API}/player/enlist`, { code: 'abc', name: 'Pat' }],
     ] as [string, (api: ApiService) => Observable<unknown>, string, string, unknown][])(

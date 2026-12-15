@@ -40,14 +40,8 @@ export class ApiService {
   start(id: string): Observable<GameState> {
     return this.http.post<GameState>(this.url + `/gamespace/${id}/start`, null);
   }
-  stop(id: string): Observable<GameState> {
-    return this.http.post<GameState>(this.url + `/gamespace/${id}/stop`, null);
-  }
   complete(id: string): Observable<GameState> {
     return this.http.post<GameState>(this.url + `/gamespace/${id}/complete`, null);
-  }
-  delete(id: string): Observable<any> {
-    return this.http.delete<any>(this.url + `/gamespace/${id}`);
   }
   invite(id: string): Observable<JoinCode> {
     return this.http.post<JoinCode>(this.url + `/gamespace/${id}/invite`, null);
