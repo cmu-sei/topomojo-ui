@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
+import { BehaviorSubject, NEVER, of, Subject, throwError } from 'rxjs';
 import type { User } from 'oidc-client-ts';
 import { ApiUser } from './api/gen/models';
 import { ProfileService } from './api/profile.service';
@@ -245,6 +245,28 @@ describe('UserService', () => {
   });
 
   /**
+   * Verifies: a logout request that never answers delays the sign-out by at most 5 s, and the timeout is logged.
+   * Interacts with: ProfileService.logout (never answers), AuthService.expireToken, Router.navigate, console.error.
+   * Data: a registered user, then an expired token; 4.9 s, then 5 s pass.
+   */
+  it('signs out locally after 5 s when the logout request does not answer', () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { tokenState$, auth, profileApi, router, users } = setup();
+    profileApi.logout.mockReturnValue(NEVER);
+    vi.advanceTimersByTime(1000);
+
+    tokenState$.next(AuthTokenState.expired);
+    vi.advanceTimersByTime(4900);
+    expect(router.navigate).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(100);
+    expect(auth.expireToken).toHaveBeenCalledTimes(1);
+    expect(router.navigate.mock.calls).toEqual([[['/']]]);
+    expect(users.at(-1)).toBeNull();
+    expect(logged).toHaveBeenCalledExactlyOnceWith('Logout request failed', expect.objectContaining({ name: 'TimeoutError' }));
+  });
+
+  /**
    * Verifies: a failed API logout on expiry still expires the token, clears the user and goes home, with no
    * error escaping, and the next expiry signs out again.
    * Interacts with: ProfileService.logout (errors once), AuthService.expireToken, Router.navigate,
@@ -253,8 +275,10 @@ describe('UserService', () => {
    */
   it('signs out locally when the logout request fails on expiry', async () => {
     const errors = captureUnhandledRxErrors();
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const failure = new Error('logout 502');
     const { tokenState$, auth, profileApi, router, users } = setup();
-    profileApi.logout.mockReturnValueOnce(throwError(() => new Error('logout 502')));
+    profileApi.logout.mockReturnValueOnce(throwError(() => failure));
     vi.advanceTimersByTime(1000);
 
     tokenState$.next(AuthTokenState.expired);
@@ -269,6 +293,7 @@ describe('UserService', () => {
     await flush();
 
     expect(errors).toEqual([]);
+    expect(logged).toHaveBeenCalledExactlyOnceWith('Logout request failed', failure);
     expect(profileApi.logout).toHaveBeenCalledTimes(2);
     expect(auth.expireToken).toHaveBeenCalledTimes(2);
     expect(router.navigate.mock.calls).toEqual([[['/']], [['/']]]);

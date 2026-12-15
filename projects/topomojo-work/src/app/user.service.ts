@@ -4,7 +4,7 @@
 import { Injectable } from '@angular/core';
 import { Router } from '@angular/router';
 import { BehaviorSubject, combineLatest, of, timer } from 'rxjs';
-import { catchError, filter, map, switchMap, tap } from 'rxjs/operators';
+import { catchError, filter, map, switchMap, tap, timeout } from 'rxjs/operators';
 import { UserRegistration, ApiUser } from './api/gen/models';
 import { ProfileService } from './api/profile.service';
 import { AuthService, AuthTokenState } from './auth.service';
@@ -49,8 +49,15 @@ export class UserService {
     auth.tokenState$.pipe(
       filter(t => t === AuthTokenState.expired),
       tap(() => auth.redirectUrl = config.currentPath),
-      // Sign out locally whatever the API logout does, and keep handling later expirations.
-      switchMap(() => api.logout().pipe(catchError(() => of(null)))),
+      // Sign out locally whatever the API logout does, waiting at most 5 s for it, and keep handling later
+      // expirations.
+      switchMap(() => api.logout().pipe(
+        timeout(5000),
+        catchError(err => {
+          console.error('Logout request failed', err);
+          return of(null);
+        })
+      )),
       // tap(() => console.log('token expired'))
     ).subscribe(() => {
       auth.expireToken();
