@@ -3,7 +3,6 @@
 
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
 import { ApiSettings } from '../api-settings';
 import { GeneratedService } from './_service';
 import {  } from './models';
@@ -15,9 +14,5 @@ export class GeneratedConsoleService extends GeneratedService {
        protected http: HttpClient,
        protected conf: ApiSettings
     ) { super(http, conf); }
-
-    public getByName(id: string, name: string): Observable<any> {
-        return this.http.get<any>(this.conf.api + '/console/' + id + '/' + name);
-    }
 
 }
