@@ -4,8 +4,8 @@
 import { Component, Input, OnChanges, OnInit, SimpleChanges } from '@angular/core';
 import { UntypedFormBuilder, UntypedFormGroup, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
-import { timer } from 'rxjs';
-import { filter, finalize, switchMap } from 'rxjs/operators';
+import { EMPTY, timer } from 'rxjs';
+import { catchError, filter, finalize, switchMap } from 'rxjs/operators';
 import { ChangedWorkspace, Workspace, Worker } from '../api/gen/models';
 import { WorkspaceService } from '../api/workspace.service';
 import { ClipboardService } from '../clipboard.service';
@@ -60,17 +60,21 @@ export class SettingsEditorComponent implements OnInit, OnChanges {
             ...(raw as any),
             durationMinutes: Number(raw.durationMinutes) || 0
           };
-          return this.api.update(payload);
+          // Caught per save, so a failed save is listed and later edits still save.
+          return this.api.update(payload).pipe(
+            catchError(err => {
+              this.errors.push(err);
+              return EMPTY;
+            })
+          );
         })
       )
-      .subscribe({
-        next: () =>
-          this.mapToWorkspace({
-            ...(this.form.value as any),
-            durationMinutes: Number(this.form.value.durationMinutes) || 0
-          }),
-        error: err => this.errors.push(err)
-      });
+      .subscribe(() =>
+        this.mapToWorkspace({
+          ...(this.form.value as any),
+          durationMinutes: Number(this.form.value.durationMinutes) || 0
+        })
+      );
   }
 
   ngOnChanges(changes: SimpleChanges): void {

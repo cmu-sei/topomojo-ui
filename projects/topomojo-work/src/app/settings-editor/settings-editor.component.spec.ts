@@ -233,25 +233,28 @@ describe('SettingsEditorComponent', () => {
   });
 
   /**
-   * Verifies: a failed save goes to the error list, and later edits are no longer saved (current
-   * behavior).
+   * Verifies: a failed save goes to the error list and leaves the workspace unchanged, and the next edit
+   * still saves.
    * Interacts with: WorkspaceService.update (errors once), app-error-div (stub).
    * Data: the first update fails with a 403; then the tags are edited.
    */
-  it('stops saving after a failed save (current behavior)', async () => {
+  it('lists a failed save and saves the next edit', async () => {
     const failure = { error: { message: 'ActionForbidden' } };
     let calls = 0;
-    const { workspaceApi, edit, errorDiv, fixture } = await renderEditor({
+    const { workspaceApi, edit, errorDiv, fixture, ws } = await renderEditor({
       update: () => (calls++ === 0 ? throwError(() => failure) : of(null)),
     });
 
     await edit('Title', 'Web Lab 2');
     fixture.detectChanges();
     expect(errorDiv().errors).toEqual([failure]);
+    expect(ws.name).toBe('Web Exploits Lab');
 
     await edit('Tags', 'web');
-    // Current behavior.
-    expect(workspaceApi.update).toHaveBeenCalledTimes(1);
+    expect(workspaceApi.update).toHaveBeenCalledTimes(2);
+    expect(workspaceApi.update).toHaveBeenLastCalledWith(expect.objectContaining({ name: 'Web Lab 2', tags: 'web' }));
+    expect(ws.tags).toBe('web');
+    expect(errorDiv().errors).toEqual([failure]);
   });
 
   /**
