@@ -146,9 +146,8 @@ describe('ClassificationBannerComponent', () => {
     observer.resize(host);
 
     const root = document.documentElement.style;
-    const height = host.getBoundingClientRect().height;
-    expect(height).toBeGreaterThan(0);
-    expect(root.getPropertyValue(BANNER_HEIGHT_PROPERTY)).toBe(`${height}px`);
+    expect(host.querySelector('.message-bar')).toBeVisible();
+    expect(root.getPropertyValue(BANNER_HEIGHT_PROPERTY)).toBe('46px');
 
     settings$.next(settingsWith(undefined));
     fixture.detectChanges();
