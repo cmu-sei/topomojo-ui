@@ -49,7 +49,8 @@ export class UserService {
     auth.tokenState$.pipe(
       filter(t => t === AuthTokenState.expired),
       tap(() => auth.redirectUrl = config.currentPath),
-      switchMap(() => api.logout()),
+      // Sign out locally whatever the API logout does, and keep handling later expirations.
+      switchMap(() => api.logout().pipe(catchError(() => of(null)))),
       // tap(() => console.log('token expired'))
     ).subscribe(() => {
       auth.expireToken();

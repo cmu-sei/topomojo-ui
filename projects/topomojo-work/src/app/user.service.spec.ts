@@ -245,28 +245,33 @@ describe('UserService', () => {
   });
 
   /**
-   * Verifies: a failed API logout on expiry leaves the user published, does not go home, lets the error escape,
-   * and ignores later expirations (current behavior).
-   * Interacts with: ProfileService.logout (errors), Router.navigate, captureUnhandledRxErrors.
-   * Data: a registered user, an expired token whose logout fails, then a second expiry.
+   * Verifies: a failed API logout on expiry still expires the token, clears the user and goes home, with no
+   * error escaping, and the next expiry signs out again.
+   * Interacts with: ProfileService.logout (errors once), AuthService.expireToken, Router.navigate,
+   * captureUnhandledRxErrors.
+   * Data: a registered user, an expired token whose logout fails, then a fresh token and a second expiry.
    */
-  it('leaves the user signed in when the logout request fails on expiry (current behavior)', async () => {
+  it('signs out locally when the logout request fails on expiry', async () => {
     const errors = captureUnhandledRxErrors();
-    const failure = new Error('logout 502');
-    const { tokenState$, auth, profileApi, router, user, users } = setup();
-    profileApi.logout.mockReturnValueOnce(throwError(() => failure));
+    const { tokenState$, auth, profileApi, router, users } = setup();
+    profileApi.logout.mockReturnValueOnce(throwError(() => new Error('logout 502')));
     vi.advanceTimersByTime(1000);
 
     tokenState$.next(AuthTokenState.expired);
+    await flush();
+
+    expect(auth.expireToken).toHaveBeenCalledTimes(1);
+    expect(router.navigate.mock.calls).toEqual([[['/']]]);
+    expect(users.at(-1)).toBeNull();
+
     tokenState$.next(AuthTokenState.valid);
     tokenState$.next(AuthTokenState.expired);
     await flush();
 
-    // Current behavior.
-    expect(errors).toEqual([failure]);
-    expect(profileApi.logout).toHaveBeenCalledTimes(1);
-    expect(auth.expireToken).not.toHaveBeenCalled();
-    expect(router.navigate).not.toHaveBeenCalled();
-    expect(users.at(-1)).toEqual(user);
+    expect(errors).toEqual([]);
+    expect(profileApi.logout).toHaveBeenCalledTimes(2);
+    expect(auth.expireToken).toHaveBeenCalledTimes(2);
+    expect(router.navigate.mock.calls).toEqual([[['/']], [['/']]]);
+    expect(users.at(-1)).toBeNull();
   });
 });
