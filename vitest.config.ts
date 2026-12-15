@@ -12,7 +12,7 @@ import { defineConfig } from 'vitest/config';
 // change to the code. A timed-out test keeps running into the next one
 // (`isolate: false`), so a short timeout also produced misleading failures.
 // A test that needs more than a few seconds alone is still too slow; scope its
-// queries (README, "Testing Library with Material in jsdom").
+// queries to a container with `within(...)`.
 export default defineConfig({
   test: {
     clearMocks: true,
