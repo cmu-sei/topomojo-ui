@@ -22,12 +22,6 @@ export class GeneratedAdminService extends GeneratedService {
     public createAnnouncement(text: string): Observable<boolean> {
         return this.http.post<boolean>(this.conf.api + '/admin/announce', text);
     }
-    public export(ids: Array<number>): Observable<Array<string>> {
-        return this.http.post<Array<string>>(this.conf.api + '/admin/export', {});
-    }
-    public import(): Observable<Array<string>> {
-        return this.http.get<Array<string>>(this.conf.api + '/admin/import');
-    }
     public listConnections(): Observable<Array<CachedConnection>> {
         return this.http.get<Array<CachedConnection>>(this.conf.api + '/admin/live');
     }

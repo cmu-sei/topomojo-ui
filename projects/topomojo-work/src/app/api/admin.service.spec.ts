@@ -33,16 +33,14 @@ describe('AdminService', () => {
 
   /**
    * Verifies: each endpoint sends its method, its URL under ApiSettings.api and its body, and passes the response
-   * through; export sends the ids (the subclass's export, not the base's empty body).
+   * through.
    * Interacts with: the real AdminService and GeneratedAdminService over HttpTestingController, the ApiSettings
    * stub (TEST_API).
-   * Data: an announcement, workspace ids 1 and 2, a log timestamp.
+   * Data: an announcement, a log timestamp.
    */
   it.each<Endpoint>([
     { name: 'loadVersion', call: (a) => a.loadVersion(), method: 'GET', url: `${TEST_API}/version`, body: null },
     { name: 'createAnnouncement', call: (a) => a.createAnnouncement('Maintenance at 5'), method: 'POST', url: `${TEST_API}/admin/announce`, body: 'Maintenance at 5' },
-    { name: 'export', call: (a) => a.export([1, 2]), method: 'POST', url: `${TEST_API}/admin/export`, body: [1, 2] },
-    { name: 'import', call: (a) => a.import(), method: 'GET', url: `${TEST_API}/admin/import`, body: null },
     { name: 'listConnections', call: (a) => a.listConnections(), method: 'GET', url: `${TEST_API}/admin/live`, body: null },
     { name: 'cleanup', call: (a) => a.cleanup(), method: 'POST', url: `${TEST_API}/admin/janitor`, body: null },
     { name: 'getlog', call: (a) => a.getlog('2026-06-01T12:00:00Z'), method: 'GET', url: `${TEST_API}/admin/log?since=2026-06-01T12:00:00Z`, body: null },
