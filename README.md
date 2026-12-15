@@ -6,12 +6,12 @@ TopoMojo is part of the [Crucible](https://cmu-sei.github.io/crucible/) framewor
 
 ## Unit tests
 
-The unit tests run on [Vitest](https://vitest.dev) through Angular's `@angular/build:unit-test` builder, in jsdom, with zone change detection like the apps. `ng test` runs both projects (`topomojo-work` and `topomojo-launchpoint`).
+The unit tests run on [Vitest](https://vitest.dev) through Angular's `@angular/build:unit-test` builder, in jsdom, with zone change detection like the apps. `ng test` runs both projects (`topomojo-work` and `topomojo-launchpoint`). They need Node 22.15 or later (work's test setup uses `module.registerHooks`); CI and the dev container use Node 24.
 
 | Script | What it does |
 | --- | --- |
 | `npm test` | Runs every spec once. |
-| `npm run test:watch` | Runs the specs and reruns them on change. |
+| `npm run test:watch` | Watches both projects side by side and reruns the specs on change. |
 | `npm run test:coverage` | Runs every spec once with coverage, per project, into `coverage/<project>`; fails below the `coverageThresholds` in `angular.json`. |
 
 Run one project or one spec with `npx ng test topomojo-work --watch=false --include='**/pager.component.spec.ts'`.

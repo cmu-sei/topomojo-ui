@@ -8,7 +8,7 @@
     "test": "ng test --watch=false",
     "lint": "ng lint",
     "e2e": "ng e2e",
-    "test:watch": "ng test",
+    "test:watch": "concurrently --names work,lp \"ng test topomojo-work --watch\" \"ng test topomojo-launchpoint --watch\"",
     "test:coverage": "ng test --watch=false --configuration coverage"
   },
   "private": true,
