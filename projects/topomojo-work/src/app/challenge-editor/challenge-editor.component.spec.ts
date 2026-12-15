@@ -10,6 +10,7 @@ import { screen, within } from '@testing-library/angular';
 import userEvent from '@testing-library/user-event';
 import { of, throwError } from 'rxjs';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
+import { AlertModule } from 'ngx-bootstrap/alert';
 import { ButtonsModule } from 'ngx-bootstrap/buttons';
 import { TooltipModule } from 'ngx-bootstrap/tooltip';
 import { ChallengeSpec, Workspace } from '../api/gen/models';
@@ -19,7 +20,9 @@ import { ApiStub } from '../test-utils/api-stub';
 import { FakeMonacoEditorComponent } from '../test-utils/fake-monaco-editor';
 import { renderComponent } from '../test-utils/render-component';
 import { captureUnhandledRxErrors } from '../test-utils/unhandled-rx-errors';
+import { CamelspacePipe } from '../utility/camelspace.pipe';
 import { ConfirmButtonComponent } from '../utility/confirm-button/confirm-button.component';
+import { ErrorDivComponent } from '../utility/error-div/error-div.component';
 import { ChallengeEditorComponent } from './challenge-editor.component';
 
 @Component({ selector: 'app-variant-form', template: '', standalone: false })
@@ -67,8 +70,8 @@ describe('ChallengeEditorComponent', () => {
     } satisfies ApiStub<WorkspaceService>;
     const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
     const result = await renderComponent(ChallengeEditorComponent, {
-      declarations: [FakeMonacoEditorComponent, VariantFormStub, ConfirmButtonComponent],
-      imports: [FontAwesomeModule, ButtonsModule, TooltipModule],
+      declarations: [FakeMonacoEditorComponent, VariantFormStub, ConfirmButtonComponent, ErrorDivComponent, CamelspacePipe],
+      imports: [FontAwesomeModule, ButtonsModule, TooltipModule, AlertModule],
       componentInputs: { summary: WS },
       providers: [
         { provide: WorkspaceService, useValue: workspaceApi },
@@ -190,22 +193,23 @@ describe('ChallengeEditorComponent', () => {
   });
 
   /**
-   * Verifies: a failed save gives the user no feedback and the error escapes the subscription (current behavior).
-   * Interacts with: WorkspaceService.putWorkspaceChallenge (errors), captureUnhandledRxErrors.
+   * Verifies: a failed save shows its error, and no error shows before it.
+   * Interacts with: WorkspaceService.putWorkspaceChallenge (errors), the real ErrorDivComponent, captureUnhandledRxErrors.
    * Data: putWorkspaceChallenge fails with a 500.
    */
-  it('lets a failed save error escape', async () => {
+  it('shows a failed save', async () => {
     const { fixture, workspaceApi, user } = await renderEditor();
     await load(fixture);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     const errors = captureUnhandledRxErrors();
-    const failure = new Error('500');
-    workspaceApi.putWorkspaceChallenge.mockReturnValue(throwError(() => failure));
+    workspaceApi.putWorkspaceChallenge.mockReturnValue(throwError(() => new Error('Save failed')));
 
     await user.click(screen.getByRole('button', { name: 'Save your challenge configuration.' }));
     await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
 
-    // Current behavior.
-    expect(errors).toEqual([failure]);
+    expect(errors).toEqual([]);
+    expect(screen.getByRole('alert')).toHaveTextContent('Save failed');
   });
 
   /**

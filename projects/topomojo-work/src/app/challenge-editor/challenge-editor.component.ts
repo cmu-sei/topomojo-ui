@@ -26,6 +26,7 @@ export class ChallengeEditorComponent implements OnInit, OnChanges, OnDestroy {
   showDetail = false;
   showTransformExamples = false;
   editorOptions: any;
+  errors: any[] = [];
 
   faTrash = faTrash;
   faPlus = faPlus;
@@ -116,7 +117,9 @@ export class ChallengeEditorComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   save(): void {
-    this.api.putWorkspaceChallenge(this.summary.id, this.form.value).subscribe();
+    this.api.putWorkspaceChallenge(this.summary.id, this.form.value).subscribe({
+      error: (err) => this.errors.push(err),
+    });
   }
 
   updateDetail(): void {

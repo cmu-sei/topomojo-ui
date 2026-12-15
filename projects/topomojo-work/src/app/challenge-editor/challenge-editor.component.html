@@ -29,6 +29,8 @@
   </button>
 </div>
 
+<app-error-div [errors]="errors"></app-error-div>
+
 <form *ngIf="form$ | async as f" [formGroup]="f">
 
   <div formArrayName="transforms" class="form-group bg-light">
