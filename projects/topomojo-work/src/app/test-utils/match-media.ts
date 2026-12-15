@@ -4,26 +4,24 @@
 // A setupFiles entry. jsdom has no window.matchMedia, which ThemeService
 // reads in its constructor. The fake reports no match (a light OS theme) and
 // records listeners; `setPrefersDark()` switches it and fires them.
-import { expect, onTestFinished } from 'vitest';
+//
+// Only queries made inside a test are recorded, and each is dropped when its
+// test finishes, so a preference change never reaches another test's
+// listeners. A query made outside a test (module scope, `beforeAll`) reports
+// the preference but is never notified of a change.
+//
+// State resets from `onTestFinished`, not a `beforeEach`: once a spec imports
+// this file, the bundler can put it in a shared chunk that runs once per
+// worker, so a `beforeEach` here (or in src/test-setup.ts) does not run for
+// every spec file.
+import { onTestFinished } from 'vitest';
+import { getCurrentTest } from 'vitest/suite';
 
 type Listener = (event: MediaQueryListEvent) => void;
 
 let prefersDark = false;
 let resetPending = false;
-// The queries made so far, each with the test that made it. Only the current
-// test's queries are kept: earlier tests' listeners are never notified. A query
-// made outside a test (module scope, `beforeAll`) is kept under its spec file
-// and notified by every test in that file.
-let lists: { list: FakeMediaQueryList; test: string }[] = [];
-
-function currentTest(): string {
-  const { testPath, currentTestName } = expect.getState();
-  return currentTestName ? `${testPath} > ${currentTestName}` : `${testPath}`;
-}
-
-function notified(entry: { test: string }, test: string): boolean {
-  return entry.test === test || test.startsWith(`${entry.test} > `);
-}
+const lists = new Set<FakeMediaQueryList>();
 
 class FakeMediaQueryList {
   private listeners: Listener[] = [];
@@ -57,14 +55,11 @@ class FakeMediaQueryList {
 /**
  * Sets the OS color-scheme preference and notifies the queries made in this
  * test. Call it inside a test: the preference goes back to light when that
- * test finishes. (A `beforeEach` here, or in src/test-setup.ts, would not do:
- * once a spec imports this file, the bundler can put it in a shared chunk
- * that runs once per worker, not once per spec file.)
+ * test finishes.
  */
 export function setPrefersDark(value: boolean): void {
   prefersDark = value;
-  const test = currentTest();
-  lists.filter((l) => notified(l, test)).forEach((l) => l.list.fire());
+  lists.forEach((l) => l.fire());
   if (!resetPending) {
     resetPending = true;
     onTestFinished(() => {
@@ -78,9 +73,13 @@ Object.defineProperty(window, 'matchMedia', {
   configurable: true,
   writable: true,
   value: (media: string) => {
-    const test = currentTest();
     const list = new FakeMediaQueryList(media);
-    lists = [...lists.filter((l) => notified(l, test)), { list, test }];
+    if (getCurrentTest()) {
+      lists.add(list);
+      onTestFinished(() => {
+        lists.delete(list);
+      });
+    }
     return list as unknown as MediaQueryList;
   },
 });
