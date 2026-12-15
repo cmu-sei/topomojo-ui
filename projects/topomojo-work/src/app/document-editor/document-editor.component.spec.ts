@@ -238,7 +238,8 @@ describe('DocumentEditorComponent', () => {
       const next = await loadDocument(fixture);
 
       expect(documentApi.getDocument).toHaveBeenLastCalledWith(second.id);
-      expect(first.optionUpdates).toEqual([{ readOnly: false }, { readOnly: true }]);
+      // Locked when the workspace changes, and again when its document loads.
+      expect(first.optionUpdates).toEqual([{ readOnly: false }, { readOnly: true }, { readOnly: true }]);
       expect(next).not.toBe(first);
       expect(next.getValue()).toBe('second');
       expect(screen.getByLabelText(READ_ONLY)).toBeInTheDocument();
@@ -314,6 +315,49 @@ describe('DocumentEditorComponent', () => {
       await vi.advanceTimersByTimeAsync(10000);
 
       expect(documentApi.updateDocument).toHaveBeenCalledOnce();
+    });
+
+    /**
+     * Verifies: the editor locks as soon as another workspace is set, before its document loads, so nothing typed
+     * into the previous document in the meantime counts against the next one.
+     * Interacts with: FakeMonacoEditor (optionUpdates), the summary input.
+     * Data: the unlocked first document, then a second workspace set.
+     */
+    it('locks the editor as soon as another workspace is set', async () => {
+      const second = workspace('ws-2222-bbbb', 'Second');
+      const { fixture } = await renderEditor({ docs: { [WS.id]: 'first', [second.id]: 'second' } });
+      const editor = await loadDocument(fixture);
+      await unlock(fixture);
+      expect(fixture.componentInstance.readOnly).toBe(false);
+
+      fixture.componentRef.setInput('summary', second);
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.readOnly).toBe(true);
+      expect(editor.optionUpdates.at(-1)).toEqual({ readOnly: true });
+    });
+
+    /**
+     * Verifies: the pending save sends the editor's text when another workspace is set, a collaborator's edit made
+     * after the last local keystroke included.
+     * Interacts with: DocumentService.updateDocument, NotificationService.documentEvents (DOCUMENT.UPDATED),
+     * FakeMonacoEditor.type.
+     * Data: "!" typed into "first", then a collaborator inserts "R" at 1:1, then a second workspace set.
+     */
+    it('saves collaborators\' edits with a pending edit when another workspace loads', async () => {
+      const second = workspace('ws-2222-bbbb', 'Second');
+      const { fixture, documentApi, hub } = await renderEditor({ docs: { [WS.id]: 'first', [second.id]: 'second' } });
+      const editor = await loadDocument(fixture);
+      await unlock(fixture);
+      editor.type('!');
+      await vi.advanceTimersByTimeAsync(1000);
+      hub.documentEvents.next(remoteEdit([{ c: [{ r: { s: { l: 1, c: 1 }, e: { l: 1, c: 1 } }, t: 'R' }], t: 1000, u: {}, p: [], b: 900 }]));
+      expect(editor.getValue()).toBe('R!first');
+
+      fixture.componentRef.setInput('summary', second);
+      fixture.detectChanges();
+
+      expect(documentApi.updateDocument).toHaveBeenCalledExactlyOnceWith(WS.id, 'R!first');
     });
 
     /**
