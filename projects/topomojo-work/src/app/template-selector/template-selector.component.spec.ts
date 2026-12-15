@@ -7,7 +7,7 @@ import { ComponentFixture } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { screen, within } from '@testing-library/angular';
 import userEvent from '@testing-library/user-event';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, of, throwError, Subject } from 'rxjs';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { ButtonsModule } from 'ngx-bootstrap/buttons';
 import { Template, TemplateLink, TemplateSummary } from '../api/gen/models';
@@ -226,6 +226,28 @@ describe('TemplateSelectorComponent', () => {
     expect(added).not.toHaveBeenCalled();
     expect(within(rowOf('debian')).queryByText('Added')).not.toBeInTheDocument();
     expect(within(rowOf('debian')).getByRole('button', { name: 'Add' })).toBeEnabled();
+  });
+
+  /**
+   * Verifies: a failed add leaves a later add's row alone while that add is still waiting its turn.
+   * Interacts with: TemplateService.link (the first link held back, then failing), the added output.
+   * Data: Add on ubuntu-22, then Add on debian; ubuntu-22's link fails, then debian's succeeds.
+   */
+  it('keeps a queued add marked when an earlier add fails', async () => {
+    const first = new Subject<Template>();
+    const { fixture, added, user } = await renderSelector({
+      link: (l) => (l.templateId === 'p1' ? first : of(linked(l))),
+    });
+    await open(fixture, user);
+
+    await user.click(within(rowOf('ubuntu-22')).getByRole('button', { name: 'Add' }));
+    await user.click(within(rowOf('debian')).getByRole('button', { name: 'Add' }));
+    first.error(new Error('Template limit reached'));
+    fixture.detectChanges();
+
+    expect(added).toHaveBeenCalledExactlyOnceWith(linked({ workspaceId: 'ws-1', templateId: 'p2' }));
+    expect(within(rowOf('debian')).getByText('Added')).toBeInTheDocument();
+    expect(within(rowOf('debian')).queryByRole('button', { name: 'Add' })).not.toBeInTheDocument();
   });
 
   /**

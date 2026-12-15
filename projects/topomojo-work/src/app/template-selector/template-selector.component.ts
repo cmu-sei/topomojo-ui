@@ -62,12 +62,13 @@ export class TemplateSelectorComponent implements OnInit, OnDestroy {
       // debounceTime(250),
       tap(t => this.active = t),
       concatMap(t => api.link({workspaceId: this.workspaceId, templateId: t.id} as TemplateLink).pipe(
+        map(linked => ({ t, linked })),
         catchError(err => {
           this.errors.push(err);
-          return of({} as Template);
+          return of({ t, linked: null });
         })
       )),
-      tap(t => this.feedback(t))
+      tap(({ t, linked }) => this.feedback(t, linked))
     ).subscribe();
   }
 
@@ -88,15 +89,17 @@ export class TemplateSelectorComponent implements OnInit, OnDestroy {
     this.target$.unsubscribe();
   }
 
-  feedback(t: Template): void {
-    if (!t.id) {
-      this.active = null;
+  // Resets the row only if it is still the active one: a later Add may have taken its place.
+  feedback(t: TemplateSummary, linked: Template | null): void {
+    const reset = () => { if (this.active === t) { this.active = null; } };
+    if (!linked) {
+      reset();
       return;
     }
-    this.added.emit(t);
+    this.added.emit(linked);
     const sub: Subscription = timer(2000).pipe(
       finalize(() => sub.unsubscribe())
-    ).subscribe(() => this.active = null);
+    ).subscribe(reset);
   }
 
   toggleAudience(aud: string): void {
