@@ -42,8 +42,8 @@ function progress(overrides: Partial<ChallengeProgressView> = {}): ChallengeProg
       sections: [{
         name: 'Recon',
         text: 'Scan the **network**.',
-        prereqTotalWeight: 0,
-        prereqPrevSection: 0,
+        preReqTotal: 0,
+        preReqPrevSection: 0,
         score: 0.25,
         questions: [
           question({ text: 'Which port is open?', example: '443' }),

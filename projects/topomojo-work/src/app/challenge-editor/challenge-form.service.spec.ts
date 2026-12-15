@@ -144,33 +144,47 @@ describe('ChallengeFormService', () => {
   });
 
   /**
-   * Verifies: the previous-section prerequisite the API sends (`preReqPrevSection`) is not read into the form, which shows 0 (current behavior).
+   * Verifies: the previous-section prerequisite the API sends is read into the form.
    * Interacts with: ChallengeFormService.mapQuestionSet.
    * Data: a section as GET api/challenge/{id} returns it, with preReqPrevSection 30.
    */
-  it('loads the previous-section prerequisite as 0', () => {
-    // Typed to what GET api/challenge/{id} sends (SectionSpec.PreReqPrevSection), not the generated model.
-    const fromApi: Omit<SectionSpec, 'prereqPrevSection'> & { preReqPrevSection: number } = {
-      name: 'Two', preReqTotal: 10, preReqPrevSection: 30, questions: [],
-    };
+  it('loads the previous-section prerequisite', () => {
+    const fromApi: SectionSpec = { name: 'Two', preReqTotal: 10, preReqPrevSection: 30, questions: [] };
 
-    // Current behavior.
-    expect(svc.mapQuestionSet(fromApi).value.preReqPrevSection).toBe(0);
+    expect(svc.mapQuestionSet(fromApi).value.preReqPrevSection).toBe(30);
   });
 
   /**
-   * Verifies: the prerequisite fields accept any value, digits or not (current behavior).
-   * Interacts with: ChallengeFormService.mapQuestionSet (the Validators.pattern on both fields).
-   * Data: a new question set with both fields set to "abc".
+   * Verifies: the previous-section prerequisite accepts zero or more, fractions included (the API compares it with
+   * the scored share of the challenge's weight, from 0 to 1).
+   * Interacts with: ChallengeFormService.mapQuestionSet (the Validators.min on the field).
+   * Data: -5, 0, 0.5 and 1.
    */
-  it('accepts any text in the prerequisite fields', () => {
+  it.each([
+    [-5, false],
+    [0, true],
+    [0.5, true],
+    [1, true],
+  ])('accepts %s in the previous-section prerequisite: %s', (value, valid) => {
     const set = svc.mapQuestionSet();
 
-    set.patchValue({ preReqTotal: 'abc', preReqPrevSection: 'abc' });
+    set.patchValue({ preReqPrevSection: value });
+
+    expect(set.get('preReqPrevSection')?.valid).toBe(valid);
+  });
+
+  /**
+   * Verifies: the total prerequisite accepts any value, digits or not (current behavior).
+   * Interacts with: ChallengeFormService.mapQuestionSet (the Validators.pattern on the field).
+   * Data: a new question set with the field set to "abc".
+   */
+  it('accepts any text in the total prerequisite (current behavior)', () => {
+    const set = svc.mapQuestionSet();
+
+    set.patchValue({ preReqTotal: 'abc' });
 
     // Current behavior.
     expect(set.get('preReqTotal')?.valid).toBe(true);
-    expect(set.get('preReqPrevSection')?.valid).toBe(true);
   });
 
   /**
