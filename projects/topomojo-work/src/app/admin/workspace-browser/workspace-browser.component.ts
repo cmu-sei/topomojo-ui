@@ -17,7 +17,7 @@ import {
   faSortDown,
   faInfoCircle,
 } from '@fortawesome/free-solid-svg-icons';
-import { BehaviorSubject, interval, merge, Observable, of, Subject } from 'rxjs';
+import { BehaviorSubject, EMPTY, interval, merge, Observable, of, Subject } from 'rxjs';
 import { catchError, debounceTime, filter, switchMap, tap } from 'rxjs/operators';
 import { Search, Workspace, WorkspaceSummary } from '../../api/gen/models';
 import { WorkspaceService } from '../../api/workspace.service';
@@ -81,8 +81,12 @@ export class WorkspaceBrowserComponent implements OnInit {
     );
 
     this.uploaded$ = this.upload$.pipe(
+      tap(() => (this.error_msg = '')),
       switchMap(f => api.uploadWorkspaces(f as File[]).pipe(
-        catchError(e => of(e))
+        catchError(e => {
+          this.error_msg = e.statusText;
+          return EMPTY;
+        })
       )),
       tap(r => this.refresh$.next(true))
     );

@@ -17,7 +17,6 @@ import { ApiStub } from '../../test-utils/api-stub';
 import { fakeObjectUrls } from '../../test-utils/object-url';
 import { renderComponent } from '../../test-utils/render-component';
 import { flush } from '../../test-utils/unhandled-rx-errors';
-import { captureWindowErrors } from '../../test-utils/window-errors';
 import { ClipspanComponent } from '../../utility/clipspan/clipspan.component';
 import { ConfirmButtonComponent } from '../../utility/confirm-button/confirm-button.component';
 import { SpinnerComponent } from '../../utility/spinner/spinner.component';
@@ -366,14 +365,11 @@ describe('WorkspaceBrowserComponent', () => {
   });
 
   /**
-   * Verifies: a failed upload hands the error response itself to the results list, which cannot iterate it:
-   * change detection throws NG02200 from the file input's change handler, the Upload Results box shows
-   * with no entries, and no error message is shown (current behavior).
-   * Interacts with: the zip file input, WorkspaceService.uploadWorkspaces (fails), captureWindowErrors.
+   * Verifies: a failed upload shows the error's status text and no Upload Results box.
+   * Interacts with: the zip file input, WorkspaceService.uploadWorkspaces (fails), ngx-bootstrap alert.
    * Data: export.zip; a 400 Bad Request.
    */
-  it('shows an empty results box and throws when an upload fails (current behavior)', async () => {
-    const thrown = captureWindowErrors();
+  it('shows the status of a failed upload', async () => {
     const failure = new HttpErrorResponse({ status: 400, statusText: 'Bad Request' });
     const { workspaceApi, user, container } = await renderWorkspaces({ upload: () => throwError(() => failure) });
     const input = container.querySelector('input[type=file]') as HTMLInputElement;
@@ -382,13 +378,8 @@ describe('WorkspaceBrowserComponent', () => {
     await flush();
 
     expect(workspaceApi.uploadWorkspaces).toHaveBeenCalledTimes(1);
-    // Current behavior.
-    expect(thrown).toHaveLength(1);
-    expect(String(thrown[0])).toContain("NG02200: Cannot find a differ supporting object '[object Object]' of type 'HttpErrorResponse'");
-    const results = screen.getByRole('alert');
-    expect(within(results).getByText('Upload Results:')).toBeInTheDocument();
-    expect(within(results).queryAllByRole('listitem')).toEqual([]);
-    expect(screen.queryByText('Bad Request')).not.toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('Bad Request');
+    expect(screen.queryByText('Upload Results:')).not.toBeInTheDocument();
   });
 
   /**
