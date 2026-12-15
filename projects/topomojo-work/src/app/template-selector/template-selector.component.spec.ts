@@ -211,11 +211,11 @@ describe('TemplateSelectorComponent', () => {
   });
 
   /**
-   * Verifies: a failed link is shown through the error list and emits nothing, while the row still reads Added for 2 s (current behavior).
+   * Verifies: a failed link is shown through the error list, emits nothing and leaves the row's Add button.
    * Interacts with: TemplateService.link (errors), ErrorDivStub errors input, the added output.
    * Data: link fails with "Template limit reached".
    */
-  it('reports a failed add and still marks the row Added', async () => {
+  it('reports a failed add and keeps the row ready to add', async () => {
     const failure = new Error('Template limit reached');
     const { fixture, added, user } = await renderSelector({ link: () => throwError(() => failure) });
     await open(fixture, user);
@@ -224,8 +224,8 @@ describe('TemplateSelectorComponent', () => {
 
     expect(fixture.debugElement.query(By.directive(ErrorDivStub)).componentInstance.errors).toEqual([failure]);
     expect(added).not.toHaveBeenCalled();
-    // Current behavior.
-    expect(within(rowOf('debian')).getByText('Added')).toBeInTheDocument();
+    expect(within(rowOf('debian')).queryByText('Added')).not.toBeInTheDocument();
+    expect(within(rowOf('debian')).getByRole('button', { name: 'Add' })).toBeEnabled();
   });
 
   /**

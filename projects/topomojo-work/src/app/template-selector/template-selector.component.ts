@@ -89,9 +89,11 @@ export class TemplateSelectorComponent implements OnInit, OnDestroy {
   }
 
   feedback(t: Template): void {
-    if (!!t.id) {
-      this.added.emit(t);
+    if (!t.id) {
+      this.active = null;
+      return;
     }
+    this.added.emit(t);
     const sub: Subscription = timer(2000).pipe(
       finalize(() => sub.unsubscribe())
     ).subscribe(() => this.active = null);
