@@ -3,6 +3,7 @@
 
 import '@testing-library/jest-dom/vitest';
 import { beforeEach, vi } from 'vitest';
+import { resetMatchMedia } from './app/test-utils/match-media';
 
 // TestBed rethrows application errors (`rethrowApplicationErrors` defaults to
 // true), so an unhandled rejection or a throw inside a subscribe that runs in
@@ -40,3 +41,7 @@ beforeEach((context) => {
     );
   };
 });
+
+// The matchMedia fake (a setup file shared by every spec file in a worker) starts each test with a light OS theme
+// and no recorded queries.
+beforeEach(() => resetMatchMedia());

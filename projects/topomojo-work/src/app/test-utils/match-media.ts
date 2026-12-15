@@ -4,7 +4,7 @@
 // A setupFiles entry. jsdom has no window.matchMedia, which ThemeService
 // reads in its constructor. The fake reports no match (a light OS theme) and
 // records listeners; `setPrefersDark()` switches it and fires them.
-import { onTestFinished } from 'vitest';
+// `resetMatchMedia()` runs before every test from src/test-setup.ts.
 
 type Listener = (event: MediaQueryListEvent) => void;
 
@@ -40,20 +40,22 @@ class FakeMediaQueryList {
   }
 }
 
-/**
- * Sets the OS color-scheme preference and notifies every query made so far.
- * Call it inside a test: the preference goes back to light, and the recorded
- * queries are dropped, when that test finishes. (A `beforeEach` here would not
- * do: once a spec imports this file, the bundler puts it in a shared chunk
- * that runs once per worker, not once per spec file.)
- */
+/** Sets the OS color-scheme preference and notifies every query made in this test. */
 export function setPrefersDark(value: boolean): void {
   prefersDark = value;
   lists.forEach((l) => l.fire());
-  onTestFinished(() => {
-    prefersDark = false;
-    lists.length = 0;
-  });
+}
+
+/**
+ * Goes back to a light OS theme and drops the queries made so far, so a later
+ * test doesn't notify an earlier test's listeners. src/test-setup.ts calls it
+ * before each test. (A `beforeEach` here would not do: once a spec imports
+ * this file, the bundler puts it in a shared chunk that runs once per worker,
+ * not once per spec file.)
+ */
+export function resetMatchMedia(): void {
+  prefersDark = false;
+  lists.length = 0;
 }
 
 Object.defineProperty(window, 'matchMedia', {
