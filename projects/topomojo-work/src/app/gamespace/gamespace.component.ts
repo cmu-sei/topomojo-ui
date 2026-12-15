@@ -123,7 +123,8 @@ export class GamespaceComponent implements OnInit, OnDestroy {
           tap(() => this.invited = false),
           finalize(() => c.unsubscribe())
         ).subscribe();
-      }
+      },
+      err => this.errors.push(err)
     );
   }
 }
