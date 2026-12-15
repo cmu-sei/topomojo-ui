@@ -22,10 +22,12 @@ import { FakeConsoleComponent } from '../test-utils/fake-console';
 import { stubPicoCssFetch } from '../test-utils/pico-css-fetch';
 
 // Component state with no DOM or child-input equivalent: the power state
-// before any console is mounted, and what the component holds after it is
-// destroyed (its view is gone, so only the fields can show it was not updated).
+// before any console is mounted, what the component holds after it is
+// destroyed (its view is gone, so only the fields can show it was not updated),
+// and the Power On handler while no console is mounted to emit it.
 type ConsoleLayoutTestAccess = {
   vmPowerState: () => string;
+  handlePowerOnRequested: () => void;
   vmActivity: () => { kind: string; status: string } | undefined;
   errors: unknown[];
 };
@@ -527,8 +529,9 @@ describe('ConsoleLayoutComponent', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(fakeConsole()).toBeUndefined();
     first.next(poweredOffSummary as ConsoleSummary);
-    // No console is mounted, so nothing can request Power On for the stale VM.
+    // No console is mounted for the stale VM, and Power On while the new ticket is pending sends nothing.
     expect(fakeConsole()).toBeUndefined();
+    testAccess(component).handlePowerOnRequested();
     expect(api.power).not.toHaveBeenCalled();
     first.complete();
     second.next({ ...poweredOffSummary, id: 'vm2' } as ConsoleSummary);
