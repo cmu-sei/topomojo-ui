@@ -8,10 +8,8 @@ import userEvent from '@testing-library/user-event';
 import { Observable, of, Subject } from 'rxjs';
 import { AdminService } from '../../api/admin.service';
 import { ApiStub } from '../../test-utils/api-stub';
-import { clipboardText, failClipboardWrites } from '../../test-utils/clipboard';
 import { renderComponent } from '../../test-utils/render-component';
 import { flush } from '../../test-utils/unhandled-rx-errors';
-import { restoreClipboardFake } from '../../test-utils/user-event-clipboard';
 import { SpinnerComponent } from '../../utility/spinner/spinner.component';
 import { LogViewerComponent } from './log-viewer.component';
 
@@ -121,13 +119,12 @@ describe('LogViewerComponent', () => {
 
   /**
    * Verifies: Copy puts the entry's time, message and stack trace on the clipboard and shows a check for 4 s.
-   * Interacts with: navigator.clipboard (clipboard.ts fake), a 4 s setTimeout (fake timers).
+   * Interacts with: navigator.clipboard (user-event's clipboard stub), a 4 s setTimeout (fake timers).
    * Data: the first entry.
    */
   it('copies the entry and shows a check for four seconds', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    restoreClipboardFake();
     const { fixture, container } = await renderLog();
     const first = entryBlocks(container)[0];
     await user.click(within(first).getByRole('button', { name: 'Expand stack trace' }));
@@ -137,7 +134,7 @@ describe('LogViewerComponent', () => {
     await vi.advanceTimersByTimeAsync(0);
     fixture.detectChanges();
 
-    expect(clipboardText()).toBe('2026-06-01T10:00:00Z\nVm deploy failed\n\nat Deploy()\nat Run()');
+    expect(await navigator.clipboard.readText()).toBe('2026-06-01T10:00:00Z\nVm deploy failed\n\nat Deploy()\nat Run()');
     expect(icon(copy)).toBe('clipboard-check');
     expect(copy.querySelector('svg')?.closest('fa-icon')).toHaveClass('text-success');
 
@@ -148,12 +145,11 @@ describe('LogViewerComponent', () => {
 
   /**
    * Verifies: an entry with no stack trace copies its time and message with an empty trace.
-   * Interacts with: navigator.clipboard (clipboard.ts fake).
+   * Interacts with: navigator.clipboard (user-event's clipboard stub).
    * Data: the second entry, which has no stack trace.
    */
   it('copies an entry without a stack trace', async () => {
     const user = userEvent.setup();
-    restoreClipboardFake();
     const { container } = await renderLog();
     const second = entryBlocks(container)[1];
     await user.click(within(second).getByRole('button', { name: 'Expand stack trace' }));
@@ -161,18 +157,17 @@ describe('LogViewerComponent', () => {
     await user.click(within(second).getByRole('button', { name: 'Copy log entry to clipboard' }));
     await flush();
 
-    expect(clipboardText()).toBe('2026-06-01T11:00:00Z\nHub disconnected\n\n');
+    expect(await navigator.clipboard.readText()).toBe('2026-06-01T11:00:00Z\nHub disconnected\n\n');
   });
 
   /**
    * Verifies: a rejected clipboard write shows no check and logs nothing.
-   * Interacts with: navigator.clipboard (failClipboardWrites).
+   * Interacts with: navigator.clipboard (user-event's clipboard stub, its writeText rejecting).
    * Data: the first entry; the clipboard rejects with NotAllowedError.
    */
   it('shows no check when the clipboard write fails', async () => {
-    failClipboardWrites(new DOMException('denied', 'NotAllowedError'));
     const user = userEvent.setup();
-    restoreClipboardFake();
+    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new DOMException('denied', 'NotAllowedError'));
     const { fixture, container } = await renderLog();
     const first = entryBlocks(container)[0];
     await user.click(within(first).getByRole('button', { name: 'Expand stack trace' }));
@@ -182,7 +177,7 @@ describe('LogViewerComponent', () => {
     await flush();
     fixture.detectChanges();
 
-    expect(clipboardText()).toBe('');
+    expect(await navigator.clipboard.readText()).toBe('');
     expect(icon(copy)).toBe('clipboard');
   });
 

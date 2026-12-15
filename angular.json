@@ -118,7 +118,6 @@
               "projects/topomojo-work/src/test-setup.ts",
               "projects/topomojo-work/src/app/test-utils/joypixels.ts",
               "projects/topomojo-work/src/app/test-utils/match-media.ts",
-              "projects/topomojo-work/src/app/test-utils/clipboard.ts",
               "projects/topomojo-work/src/app/test-utils/novnc-resolve.ts"
             ],
             "coverageInclude": [
