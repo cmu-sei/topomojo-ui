@@ -53,7 +53,6 @@ import { GamespacePreviewComponent } from './gamespace-preview/gamespace-preview
 import { WorkspacePlayerComponent } from './workspace-player/workspace-player.component';
 import { GamespaceQuizComponent } from './gamespace-quiz/gamespace-quiz.component';
 import { IsoModule } from './iso/iso.module';
-import { ApikeysComponent } from './apikeys/apikeys.component';
 import { GamespaceCardComponent } from './gamespace-card/gamespace-card.component';
 import { GamespaceStateComponent } from './gamespace-state/gamespace-state.component';
 import { GamespaceJoinComponent } from './gamespace-join/gamespace-join.component';
@@ -93,7 +92,6 @@ import { ModalModule } from 'ngx-bootstrap/modal';
     GamespacePreviewComponent,
     WorkspacePlayerComponent,
     GamespaceQuizComponent,
-    ApikeysComponent,
     GamespaceCardComponent,
     GamespaceStateComponent,
     GamespaceJoinComponent
