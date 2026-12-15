@@ -24,6 +24,7 @@
   <div *ngIf="deploying" class="text-center">
     <app-spinner></app-spinner>
   </div>
+  <app-error-div [errors]="errors"></app-error-div>
 </ng-container>
 
 <div *ngIf="isAdmin && !game.isActive && orphanedVmCount > 0" class="alert alert-warning my-3">

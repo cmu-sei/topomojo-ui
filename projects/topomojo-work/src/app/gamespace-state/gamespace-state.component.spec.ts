@@ -9,6 +9,7 @@ import { screen, within } from '@testing-library/angular';
 import userEvent from '@testing-library/user-event';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { MarkdownModule } from 'ngx-markdown';
+import { AlertModule } from 'ngx-bootstrap/alert';
 import { BehaviorSubject, Observable, of, Subject, throwError } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { renderComponent } from '../test-utils/render-component';
@@ -20,7 +21,9 @@ import { GamespaceService } from '../api/gamespace.service';
 import { VmService } from '../api/vm.service';
 import { ConfigService } from '../config.service';
 import { UserService } from '../user.service';
+import { CamelspacePipe } from '../utility/camelspace.pipe';
 import { ConfirmButtonComponent } from '../utility/confirm-button/confirm-button.component';
+import { ErrorDivComponent } from '../utility/error-div/error-div.component';
 import { SpinnerComponent } from '../utility/spinner/spinner.component';
 import { GamespaceStateComponent } from './gamespace-state.component';
 
@@ -92,8 +95,8 @@ describe('GamespaceStateComponent', () => {
     } satisfies ApiStub<GamespaceService>;
     const config = { openConsole: vi.fn() } satisfies Pick<ConfigService, 'openConsole'>;
     const result = await renderComponent(GamespaceStateComponent, {
-      declarations: [GamespaceQuizStub, ConfirmButtonComponent, SpinnerComponent],
-      imports: [CommonModule, FontAwesomeModule, MarkdownModule.forRoot()],
+      declarations: [GamespaceQuizStub, ConfirmButtonComponent, SpinnerComponent, ErrorDivComponent, CamelspacePipe],
+      imports: [CommonModule, FontAwesomeModule, MarkdownModule.forRoot(), AlertModule],
       providers: [
         ...session.providers,
         { provide: VmService, useValue: vmApi },
@@ -205,32 +208,32 @@ describe('GamespaceStateComponent', () => {
   });
 
   /**
-   * Verifies: a failed Deploy or Destroy clears the spinner and leaves the controls as they were, shows no
-   * message, and the error escapes unhandled (current behavior).
-   * Interacts with: the real ConfirmButtonComponent, GamespaceService.start/stop (fail), captureUnhandledRxErrors.
+   * Verifies: a failed Deploy or Destroy clears the spinner, leaves the controls as they were and shows the error.
+   * Interacts with: the real ConfirmButtonComponent, GamespaceService.start/stop (fail), the real ErrorDivComponent,
+   * captureUnhandledRxErrors.
    * Data: an active gamespace without VMs (Deploy) or with VMs (Destroy); the request fails with a 500.
    */
   it.each([
     { button: 'Deploy', method: 'start' as const, vms: [] as VmState[] },
     { button: 'Destroy', method: 'stop' as const, vms: [vmState('kali')] },
-  ])('lets a failed $button escape unhandled (current behavior)', async ({ button, method, vms }) => {
+  ])('shows a failed $button', async ({ button, method, vms }) => {
     const errors = captureUnhandledRxErrors();
     const failure = new HttpErrorResponse({ status: 500, statusText: 'Server Error' });
     const { user, container, gamespaceApi } = await renderState({
       game: gameState({ vms }),
       gamespaceApi: endpointStub(GamespaceService, method, vi.fn(() => throwError(() => failure))),
     });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: button }));
     await user.click(screen.getByRole('button', { name: 'Confirm' }));
     await flush();
 
     expect(gamespaceApi[method]).toHaveBeenCalledExactlyOnceWith('gs-1');
-    // Current behavior.
-    expect(errors).toEqual([failure]);
+    expect(errors).toEqual([]);
     expect(container.querySelector('app-spinner')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: button })).toBeInTheDocument();
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(failure.message);
   });
 
   describe('orphaned-VM notice', () => {
