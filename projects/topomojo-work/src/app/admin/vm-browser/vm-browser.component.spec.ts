@@ -11,7 +11,6 @@ import { Vm, VmStateEnum } from '../../api/gen/models';
 import { VmService } from '../../api/vm.service';
 import { ApiStub } from '../../test-utils/api-stub';
 import { renderComponent } from '../../test-utils/render-component';
-import { captureUnhandledRxErrors, flush } from '../../test-utils/unhandled-rx-errors';
 import { ClipspanComponent } from '../../utility/clipspan/clipspan.component';
 import { VmBrowserComponent } from './vm-browser.component';
 
@@ -210,26 +209,26 @@ describe('VmBrowserComponent', () => {
   });
 
   /**
-   * Verifies: a failed load reaches only Angular's default error handler (a console.error) and escapes
-   * unhandled, and ends the list stream, so a later search asks the API nothing (current behavior).
-   * Interacts with: VmService.list (fails), console.error (spied), captureUnhandledRxErrors, the search box.
-   * Data: a 500 on the first load.
+   * Verifies: a failed load shows an empty list with a message, and the next search loads again and
+   * clears the message.
+   * Interacts with: VmService.list (fails once), the search box.
+   * Data: a 500 on the first load; then the four machines, searched for 'k'.
    */
-  it('stops loading after a failed request (current behavior)', async () => {
-    const errors = captureUnhandledRxErrors();
-    const logged: unknown[][] = [];
-    vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => { logged.push(args); });
+  it('shows a failed load and loads again on the next search', async () => {
     const failure = new HttpErrorResponse({ status: 500 });
-    const { fixture, vmApi, user, container } = await renderVms(() => throwError(() => failure));
-    await flush();
+    let calls = 0;
+    const { fixture, vmApi, user, container } = await renderVms(() =>
+      calls++ === 0 ? throwError(() => failure) : of(machines()),
+    );
+
+    expect(rows(container)).toEqual([]);
+    expect(screen.getByText('The machine list could not be loaded.')).toBeInTheDocument();
 
     await user.type(screen.getByRole('searchbox', { name: 'Search machines' }), 'k');
     await settle(fixture);
 
-    // Current behavior.
-    expect(logged).toEqual([['ERROR', failure]]);
-    expect(errors).toEqual([failure]);
-    expect(vmApi.list).toHaveBeenCalledTimes(1);
-    expect(rows(container)).toEqual([]);
+    expect(vmApi.list).toHaveBeenCalledTimes(2);
+    expect(names(container)).toEqual(['Kali']);
+    expect(screen.queryByText('The machine list could not be loaded.')).not.toBeInTheDocument();
   });
 });
