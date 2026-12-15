@@ -5,7 +5,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { ComponentFixture } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { screen } from '@testing-library/angular';
+import { screen, within } from '@testing-library/angular';
 import userEvent from '@testing-library/user-event';
 import { of, Subject, throwError } from 'rxjs';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
@@ -16,7 +16,9 @@ import { HubEvent, NotificationService } from '../notification.service';
 import { ApiStub } from '../test-utils/api-stub';
 import { renderComponent } from '../test-utils/render-component';
 import { captureUnhandledRxErrors } from '../test-utils/unhandled-rx-errors';
+import { CamelspacePipe } from '../utility/camelspace.pipe';
 import { ConfirmButtonComponent } from '../utility/confirm-button/confirm-button.component';
+import { ErrorDivComponent } from '../utility/error-div/error-div.component';
 import { TemplatesEditorComponent } from './templates-editor.component';
 
 @Component({ selector: 'app-template-editor', template: '', standalone: false })
@@ -62,7 +64,7 @@ describe('TemplatesEditorComponent', () => {
     } satisfies ApiStub<WorkspaceService>;
     const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
     const result = await renderComponent(TemplatesEditorComponent, {
-      declarations: [TemplateEditorStub, TemplateSelectorStub, ConfirmButtonComponent],
+      declarations: [TemplateEditorStub, TemplateSelectorStub, ConfirmButtonComponent, ErrorDivComponent, CamelspacePipe],
       imports: [FontAwesomeModule, AlertModule],
       componentInputs: { workspace },
       providers: [
@@ -149,22 +151,25 @@ describe('TemplatesEditorComponent', () => {
   });
 
   /**
-   * Verifies: a failed gamespace delete leaves the warning up and the error escapes the subscription with no message to the user (current behavior).
-   * Interacts with: WorkspaceService.deleteWorkspaceGames (errors), captureUnhandledRxErrors.
+   * Verifies: a failed gamespace delete shows its error and leaves the running-gamespaces warning up.
+   * Interacts with: WorkspaceService.deleteWorkspaceGames (errors), the real ErrorDivComponent, captureUnhandledRxErrors.
    * Data: two active gamespaces; the delete fails with a 500.
    */
-  it('lets a failed gamespace delete error escape', async () => {
-    const { workspaceApi, user } = await renderEditor(2);
+  it('shows a failed gamespace delete', async () => {
+    const { fixture, workspaceApi, user } = await renderEditor(2);
     const errors = captureUnhandledRxErrors();
-    const failure = new Error('500');
-    workspaceApi.deleteWorkspaceGames.mockReturnValue(throwError(() => failure));
+    workspaceApi.deleteWorkspaceGames.mockReturnValue(throwError(() => new Error('The delete failed.')));
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
 
     await user.click(screen.getByRole('button', { name: 'Delete 2 Gamespaces' }));
     await user.click(screen.getByRole('button', { name: 'Confirm' }));
     await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
 
-    // Current behavior.
-    expect(errors).toEqual([failure]);
+    expect(errors).toEqual([]);
+    const alerts = screen.getAllByRole('alert');
+    expect(alerts).toHaveLength(2);
+    expect(within(alerts[1]).getByText('The delete failed.')).toBeInTheDocument();
     expect(screen.getByText(/There are gamespaces running/)).toBeInTheDocument();
   });
 

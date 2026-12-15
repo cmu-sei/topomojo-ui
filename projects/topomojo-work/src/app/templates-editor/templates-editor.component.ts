@@ -18,6 +18,7 @@ export class TemplatesEditorComponent implements OnInit, OnDestroy {
   @Input() workspace!: Workspace;
   hubsub: Subscription;
   faTrash = faTrash;
+  errors: any[] = [];
 
   constructor(
     private api: WorkspaceService,
@@ -66,9 +67,10 @@ export class TemplatesEditorComponent implements OnInit, OnDestroy {
   }
 
   deleteGamespaces(): void {
-    this.api.deleteWorkspaceGames(this.workspace.id).subscribe(
-      () => this.workspace.stats.activeGamespaceCount = 0
-    );
+    this.api.deleteWorkspaceGames(this.workspace.id).subscribe({
+      next: () => this.workspace.stats.activeGamespaceCount = 0,
+      error: err => this.errors.push(err),
+    });
   }
 
   trackById(index: number, g: Template): string {
