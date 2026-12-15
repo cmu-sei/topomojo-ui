@@ -224,6 +224,27 @@ describe('IsoManagerComponent', () => {
   });
 
   /**
+   * Verifies: progress or a failure from an upload started in the previous workspace adds no row to the new
+   * workspace's list.
+   * Interacts with: the guid input (setInput), FileService.uploadIso (progress, then an error).
+   * Data: a.iso and b.iso dropped on ws-1 with no progress yet, then guid ws-2; a.iso reports progress and b.iso fails.
+   */
+  it('keeps a previous workspace\'s uploads out of the new workspace\'s list', async () => {
+    const { drop, send, fixture, uploads } = await renderManager();
+    drop(file('a.iso'), file('b.iso'));
+
+    fixture.componentRef.setInput('guid', 'ws-2');
+    fixture.detectChanges();
+    send('a.iso', progress(10, 100));
+    uploads.get('b.iso')!.error(new HttpErrorResponse({ status: 500 }));
+    fixture.detectChanges();
+
+    expect(screen.queryByText('a.iso')).not.toBeInTheDocument();
+    expect(screen.queryByText('b.iso')).not.toBeInTheDocument();
+    expect(screen.queryByText('upload failed')).not.toBeInTheDocument();
+  });
+
+  /**
    * Verifies: an upload that ends without having reported progress does not refresh the selector
    * (current behavior).
    * Interacts with: FileService.uploadIso completion, the selector's refresh (stub method).

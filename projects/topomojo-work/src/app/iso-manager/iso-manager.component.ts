@@ -5,7 +5,7 @@ import { HttpEvent, HttpEventType } from '@angular/common/http';
 import { Component, Input, OnChanges, OnInit, SimpleChanges, ViewChild } from '@angular/core';
 import { faFile } from '@fortawesome/free-solid-svg-icons';
 import { EMPTY, Subject } from 'rxjs';
-import { catchError, debounceTime, finalize, mergeMap, tap } from 'rxjs/operators';
+import { catchError, debounceTime, filter, finalize, mergeMap, tap } from 'rxjs/operators';
 import { FileService } from '../api/file.service';
 import { IsoSelectorComponent } from '../iso-selector/iso-selector.component';
 
@@ -31,14 +31,15 @@ export class IsoManagerComponent implements OnInit, OnChanges {
   ) {
 
     this.drops.pipe(
-      mergeMap((list: File[]) => list),
-      // tap((f: File) => console.log(f.name + ' ' + f.size)),
-      mergeMap((f: File) => api.uploadIso(this.guid, f).pipe(
+      // Each file keeps the workspace it was dropped into, so its row never shows in another workspace's list.
+      mergeMap((list: File[]) => list.map(f => ({ f, guid: this.guid }))),
+      mergeMap(({ f, guid }) => api.uploadIso(this.guid, f).pipe(
+        filter(() => guid === this.guid),
         tap((e: HttpEvent<any>) => this.progress(e, f)),
-        finalize(() => this.progressEnd(f)),
+        finalize(() => { if (guid === this.guid) { this.progressEnd(f); } }),
         // Caught per file, so a failed upload is marked and later files still upload.
         catchError((err: Error) => {
-          this.markFailed(f, err);
+          if (guid === this.guid) { this.markFailed(f, err); }
           return EMPTY;
         })
       ), 3),
