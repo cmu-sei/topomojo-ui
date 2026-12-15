@@ -234,8 +234,8 @@ describe('GamespaceQuizComponent', () => {
     await user.click(screen.getByRole('button', { name: 'Confirm' }));
 
     const errors = screen.getAllByRole('alert').filter(a => a.classList.contains('alert-danger'));
-    expect(errors.map(a => a.textContent!.replace(a.querySelector('button')?.textContent ?? '', '').trim()))
-      .toEqual(['Http failure response for (unknown url): 500 undefined']);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toHaveTextContent(failure.message);
     expect(screen.getByText('1. (25) Which port is open?')).toBeInTheDocument();
   });
 
