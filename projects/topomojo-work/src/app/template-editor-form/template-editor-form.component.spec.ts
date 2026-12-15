@@ -7,14 +7,17 @@ import { ComponentFixture } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { screen } from '@testing-library/angular';
 import userEvent from '@testing-library/user-event';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Observable, of, throwError } from 'rxjs';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { ButtonsModule } from 'ngx-bootstrap/buttons';
+import { AlertModule } from 'ngx-bootstrap/alert';
 import { ChangedTemplate, IsoFile, Template } from '../api/gen/models';
 import { TemplateService } from '../api/template.service';
 import { ApiStub } from '../test-utils/api-stub';
 import { renderComponent } from '../test-utils/render-component';
-import { captureUnhandledRxErrors, flush } from '../test-utils/unhandled-rx-errors';
+import { ErrorDivComponent } from '../utility/error-div/error-div.component';
+import { CamelspacePipe } from '../utility/camelspace.pipe';
 import { TemplateEditorFormComponent } from './template-editor-form.component';
 
 @Component({ selector: 'app-iso-selector', template: '', standalone: false })
@@ -52,8 +55,8 @@ describe('TemplateEditorFormComponent', () => {
     } satisfies ApiStub<TemplateService>;
     const user = userEvent.setup();
     const result = await renderComponent(TemplateEditorFormComponent, {
-      declarations: [IsoSelectorStub],
-      imports: [FontAwesomeModule, ButtonsModule],
+      declarations: [IsoSelectorStub, ErrorDivComponent, CamelspacePipe],
+      imports: [FontAwesomeModule, ButtonsModule, AlertModule],
       componentInputs: { template: options.template ?? template() },
       providers: [{ provide: TemplateService, useValue: templateApi }],
     });
@@ -188,24 +191,24 @@ describe('TemplateEditorFormComponent', () => {
   });
 
   /**
-   * Verifies: after one failed save the form stops saving later edits, and the error escapes (current behavior).
-   * Interacts with: TemplateService.update (fails once), captureUnhandledRxErrors.
+   * Verifies: a failed save shows its error, and the next edit still saves with every change so far.
+   * Interacts with: TemplateService.update (fails once), the real app-error-div.
    * Data: networks edited (update fails with a 500), then description edited.
    */
-  it('stops saving after a failed save', async () => {
-    const failure = new Error('500');
+  it('shows a failed save and saves the next edit', async () => {
+    const failure = new HttpErrorResponse({ status: 500, error: { message: 'Template update failed' } });
     const update = vi.fn<(t: ChangedTemplate) => Observable<unknown>>()
       .mockReturnValueOnce(throwError(() => failure))
       .mockReturnValue(of(null));
-    const { templateApi, user } = await renderForm({ update });
-    const errors = captureUnhandledRxErrors();
+    const { templateApi, user, fixture } = await renderForm({ update });
 
     await edit(user, screen.getByLabelText('Networks'), 'dmz');
-    await flush();
+    fixture.detectChanges();
+    expect(screen.getByRole('alert')).toHaveTextContent('Template update failed');
+
     await edit(user, screen.getByLabelText('Description'), 'Changed');
 
-    // Current behavior.
-    expect(errors).toEqual([failure]);
-    expect(templateApi.update).toHaveBeenCalledTimes(1);
+    expect(templateApi.update).toHaveBeenCalledTimes(2);
+    expect(templateApi.update).toHaveBeenLastCalledWith(saved({ networks: 'dmz', description: 'Changed' }));
   });
 });
