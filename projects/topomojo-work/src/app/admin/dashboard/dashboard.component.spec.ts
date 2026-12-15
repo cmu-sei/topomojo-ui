@@ -6,8 +6,9 @@ import { formatDate } from '@angular/common';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { screen, within } from '@testing-library/angular';
 import userEvent from '@testing-library/user-event';
-import { of } from 'rxjs';
-import { AdminService } from '../../api/admin.service';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Observable, of, Subject, throwError } from 'rxjs';
+import { AdminService, HypervisorCapacity } from '../../api/admin.service';
 import { CachedConnection, JanitorReport } from '../../api/gen/models';
 import { ApiStub } from '../../test-utils/api-stub';
 import { renderComponent } from '../../test-utils/render-component';
@@ -25,8 +26,20 @@ const reports: JanitorReport[] = [
   { id: 'ws-c', name: 'charlie', reason: 'Unused', age: '2026-01-01T00:00:00Z', ownerName: 'Max', vmCount: 2 },
 ];
 
+const capacity: HypervisorCapacity = {
+  provider: 'vsphere',
+  asOf: '2026-06-01T14:05:00Z',
+  nodes: [
+    { name: 'esx-1', available: true, memoryTotalMb: 16 * 1024, memoryUsedMb: 8 * 1024, cpuCores: 8, cpuUsagePercent: 42.4 },
+    { name: 'esx-2', available: false, memoryTotalMb: 0, memoryUsedMb: 0, cpuCores: 16, cpuUsagePercent: 95 },
+  ],
+  storage: [
+    { name: 'vsan', node: 'esx-1', shared: true, available: true, totalMb: 20480 * 1024, usedMb: 512 * 1024 },
+  ],
+};
+
 describe('DashboardComponent', () => {
-  // Connections load through debounceTime(500) and a 60 s interval, which
+  // Connections and capacity load through debounceTime(500) and a 60 s interval, which
   // rxjs schedules with setInterval and measures with Date.now.
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
@@ -35,9 +48,13 @@ describe('DashboardComponent', () => {
     vi.useRealTimers();
   });
 
-  async function renderDashboard(janitor: JanitorReport[] = reports) {
+  async function renderDashboard(
+    janitor: JanitorReport[] = reports,
+    readCapacity: () => Observable<HypervisorCapacity> = () => of(capacity),
+  ) {
     const adminApi = {
       listConnections: vi.fn(() => of(connections)),
+      getCapacity: vi.fn(readCapacity),
       createAnnouncement: vi.fn((_text: string) => of(true)),
       cleanup: vi.fn(() => of(janitor.map((r) => ({ ...r })))),
     } satisfies ApiStub<AdminService>;
@@ -50,6 +67,17 @@ describe('DashboardComponent', () => {
     result.fixture.detectChanges();
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     return { ...result, adminApi, user };
+  }
+
+  /** The capacity table row whose first cell starts with `name`. */
+  function capacityRow(name: string): HTMLElement {
+    const cell = screen.getAllByRole('cell').find((td) => td.textContent?.trim().startsWith(name));
+    return cell?.closest('tr') as HTMLElement;
+  }
+
+  /** Testing Library-style text: runs of whitespace collapsed. */
+  function text(el: Element): string {
+    return (el.textContent ?? '').replace(/\s+/g, ' ').trim();
   }
 
   /** The janitor rows' workspace names, top to bottom. */
@@ -81,6 +109,213 @@ describe('DashboardComponent', () => {
     await vi.advanceTimersByTimeAsync(60_500);
 
     expect(adminApi.listConnections).toHaveBeenCalledTimes(2);
+  });
+
+  /**
+   * Verifies: the capacity section shows Loading until the first read returns, then the host table.
+   * Interacts with: AdminService.getCapacity.
+   * Data: a read that has not answered yet, then answers with two hosts.
+   */
+  it('shows Loading until the first capacity read returns', async () => {
+    const read = new Subject<HypervisorCapacity>();
+    const { fixture, adminApi } = await renderDashboard(reports, () => read);
+
+    expect(adminApi.getCapacity).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('Loading…')).toBeInTheDocument();
+
+    read.next(capacity);
+    fixture.detectChanges();
+
+    expect(screen.queryByText('Loading…')).not.toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Host' })).toBeInTheDocument();
+  });
+
+  /**
+   * Verifies: each host row shows its memory as a percentage and used of total, and its CPU percentage and cores,
+   * with a bar per figure.
+   * Interacts with: AdminService.getCapacity, the usage bar template.
+   * Data: esx-1 with 8 of 16 GB memory and 42.4% of 8 cores.
+   */
+  it('lists each host with its memory and CPU use', async () => {
+    await renderDashboard();
+
+    const row = capacityRow('esx-1');
+    expect(text(row)).toContain('50% · 8.0 GB of 16.0 GB');
+    expect(text(row)).toContain('42% · 8 cores');
+    const memory = screen.getByRole('progressbar', { name: 'Memory on esx-1' });
+    expect(memory).toHaveAttribute('aria-valuenow', '50');
+    expect(memory.firstElementChild).toHaveClass('bg-success');
+    expect(memory.firstElementChild).toHaveStyle({ width: '50%' });
+    expect(screen.getByRole('progressbar', { name: 'CPU on esx-1' })).toHaveAttribute('aria-valuenow', '42.4');
+  });
+
+  /**
+   * Verifies: bars are green below 75%, amber from 75% and red from 90%.
+   * Interacts with: the usage bar template.
+   * Data: one host per threshold, CPU at 74, 75, 89 and 90 percent.
+   */
+  it.each([
+    [74, 'bg-success'],
+    [75, 'bg-warning'],
+    [89, 'bg-warning'],
+    [90, 'bg-danger'],
+  ])('colours a %i%% bar %s', async (percent, level) => {
+    const node = { ...capacity.nodes[0], cpuUsagePercent: percent };
+    await renderDashboard(reports, () => of({ ...capacity, nodes: [node], storage: [] }));
+
+    expect(screen.getByRole('progressbar', { name: 'CPU on esx-1' }).firstElementChild).toHaveClass(level);
+  });
+
+  /**
+   * Verifies: a CPU figure above 100% fills the bar without overflowing it, and the text keeps the real figure.
+   * Interacts with: the usage bar template.
+   * Data: CPU at 130%.
+   */
+  it('caps the bar at 100% when the CPU figure is higher', async () => {
+    const node = { ...capacity.nodes[0], cpuUsagePercent: 130 };
+    await renderDashboard(reports, () => of({ ...capacity, nodes: [node], storage: [] }));
+
+    const cpu = screen.getByRole('progressbar', { name: 'CPU on esx-1' });
+    expect(cpu).toHaveAttribute('aria-valuenow', '100');
+    expect(cpu.firstElementChild).toHaveStyle({ width: '100%' });
+    expect(text(capacityRow('esx-1'))).toContain('130% · 8 cores');
+  });
+
+  /**
+   * Verifies: an unavailable host is muted, badged Unavailable and drawn with neutral bars; zero total memory
+   * reads 0%.
+   * Interacts with: the usage bar template.
+   * Data: esx-2, unavailable, with no memory reported and CPU at 95%.
+   */
+  it('mutes an unavailable host and gives it neutral bars', async () => {
+    await renderDashboard();
+
+    const row = capacityRow('esx-2');
+    expect(row).toHaveClass('text-muted');
+    expect(within(row).getByText('Unavailable')).toBeInTheDocument();
+    expect(text(row)).toContain('0% · 0.0 GB of 0.0 GB');
+    expect(screen.getByRole('progressbar', { name: 'CPU on esx-2' }).firstElementChild).toHaveClass('bg-secondary');
+    expect(capacityRow('esx-1')).not.toHaveClass('text-muted');
+  });
+
+  /**
+   * Verifies: storage rows show the node, whether the store is shared, and sizes in TB from 1024 GB.
+   * Interacts with: AdminService.getCapacity.
+   * Data: vsan on esx-1, shared, 512 GB of 20 TB used.
+   */
+  it('lists the storage with its node, sharing and size', async () => {
+    await renderDashboard();
+
+    const row = capacityRow('vsan');
+    // Current behavior.
+    expect(text(row)).toContain('vsan on esx-1shared');
+    expect(text(row)).toContain('3% · 512 GB of 20.0 TB');
+    expect(screen.getByRole('progressbar', { name: 'Storage vsan' })).toHaveAttribute('aria-valuenow', '3');
+  });
+
+  /**
+   * Verifies: the storage table is left out when the hypervisor reports no stores.
+   * Interacts with: AdminService.getCapacity.
+   * Data: capacity with an empty storage list.
+   */
+  it('leaves out the storage table when there is no storage', async () => {
+    await renderDashboard(reports, () => of({ ...capacity, storage: [] }));
+
+    expect(screen.queryByRole('columnheader', { name: 'Storage' })).not.toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Host' })).toBeInTheDocument();
+  });
+
+  /**
+   * Verifies: the resource pool line shows the memory left under the pool limit.
+   * Interacts with: AdminService.getCapacity.
+   * Data: 2048 MB left.
+   */
+  it('shows the resource pool memory left when it is reported', async () => {
+    await renderDashboard(reports, () => of({ ...capacity, poolMemoryFreeMb: 2048 }));
+
+    expect(screen.getByText('Resource pool limit: 2.0 GB of memory left.')).toBeInTheDocument();
+  });
+
+  /**
+   * Verifies: the resource pool line is left out when the API reports no pool memory.
+   * Interacts with: AdminService.getCapacity.
+   * Data: capacity without poolMemoryFreeMb.
+   */
+  it('leaves out the resource pool line when no pool limit is reported', async () => {
+    await renderDashboard();
+
+    expect(screen.queryByText(/Resource pool limit/)).not.toBeInTheDocument();
+  });
+
+  /**
+   * Verifies: the footer names the provider and the time of the figures; an unknown provider shows as sent.
+   * Interacts with: the date pipe.
+   * Data: one row per provider id, the last one unknown to the UI.
+   */
+  it.each([
+    ['vsphere', 'vSphere'],
+    ['proxmox', 'Proxmox'],
+    ['mock', 'Mock'],
+    ['hyperx', 'hyperx'],
+  ])('names the %s provider "%s" with the time of the figures', async (provider, name) => {
+    await renderDashboard(reports, () => of({ ...capacity, provider }));
+
+    const asOf = formatDate(capacity.asOf, 'h:mm a z', 'en-US').replace(/\s+/g, ' ');
+    expect(screen.getByText(`${name} · as of ${asOf}`)).toBeInTheDocument();
+  });
+
+  /**
+   * Verifies: Refresh reads the capacity again after the 500 ms debounce, and the figures also reload every minute.
+   * Interacts with: AdminService.getCapacity, the 60 s interval.
+   * Data: a Refresh click, then 60.5 s of fake time.
+   */
+  it('reads the capacity again on Refresh and every minute', async () => {
+    const { adminApi, user } = await renderDashboard();
+
+    await user.click(screen.getByRole('button', { name: 'Refresh' }));
+    await vi.advanceTimersByTimeAsync(500);
+    expect(adminApi.getCapacity).toHaveBeenCalledTimes(2);
+
+    await vi.advanceTimersByTimeAsync(60_500);
+    expect(adminApi.getCapacity).toHaveBeenCalledTimes(3);
+  });
+
+  /**
+   * Verifies: a failed read shows why the figures are unavailable and logs the error.
+   * Interacts with: AdminService.getCapacity, console.error.
+   * Data: one row per HTTP status: 500, 401, 403 and 0 (no response).
+   */
+  it.each([
+    [500, 'The API returned HTTP 500.'],
+    [401, 'Not authorized (HTTP 401).'],
+    [403, 'Not authorized (HTTP 403).'],
+    [0, 'The API could not be reached.'],
+  ])('explains a failed capacity read with HTTP %i', async (status, reason) => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await renderDashboard(reports, () => throwError(() => new HttpErrorResponse({ status })));
+
+    expect(screen.getByText(`Hypervisor figures are unavailable. ${reason}`, { exact: false })).toBeInTheDocument();
+    expect(logged).toHaveBeenCalledWith('Hypervisor capacity read failed', expect.any(HttpErrorResponse));
+    expect(screen.queryByRole('columnheader', { name: 'Host' })).not.toBeInTheDocument();
+  });
+
+  /**
+   * Verifies: Retry after a failed read reads again and shows the figures when it succeeds.
+   * Interacts with: AdminService.getCapacity.
+   * Data: a 503, then a good read.
+   */
+  it('shows the figures after Retry succeeds', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const reads = [throwError(() => new HttpErrorResponse({ status: 503 })), of(capacity)];
+    const { fixture, adminApi, user } = await renderDashboard(reports, () => reads.shift()!);
+
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    await vi.advanceTimersByTimeAsync(500);
+    fixture.detectChanges();
+
+    expect(adminApi.getCapacity).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText(/Hypervisor figures are unavailable/)).not.toBeInTheDocument();
+    expect(capacityRow('esx-1')).toBeInTheDocument();
   });
 
   /**

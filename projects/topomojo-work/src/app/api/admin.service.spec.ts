@@ -49,6 +49,7 @@ describe('AdminService', () => {
     { name: 'getTheme', call: (a) => a.getTheme(), method: 'GET', url: `${TEST_API}/theme`, body: null },
     { name: 'clearBackground', call: (a) => a.clearBackground(), method: 'DELETE', url: `${TEST_API}/admin/background`, body: null },
     { name: 'getTemplateSources', call: (a) => a.getTemplateSources(), method: 'GET', url: `${TEST_API}/admin/template-sources`, body: null },
+    { name: 'getCapacity', call: (a) => a.getCapacity(), method: 'GET', url: `${TEST_API}/admin/capacity`, body: null },
   ])('$name sends $method $url', ({ call, method, url, body }) => {
     const responses = recordEmissions(call(api));
 
