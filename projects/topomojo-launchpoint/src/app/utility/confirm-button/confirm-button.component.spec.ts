@@ -117,4 +117,23 @@ describe('ConfirmButtonComponent', () => {
     expect(buttons).toHaveLength(3);
     buttons.forEach((b) => expect(b).toHaveClass('btn', 'btn-danger'));
   });
+
+  /**
+   * Verifies: a button disabled while its confirmation is open stays disabled after Cancel.
+   * Interacts with: the disabled input (set mid-confirmation), userEvent.
+   * Data: disabled goes from false to true after the first click.
+   */
+  it('stays disabled after Cancel when disabled is set during confirmation', async () => {
+    const user = userEvent.setup();
+    const { fixture } = await renderConfirmButton();
+    const [main] = screen.getAllByRole('button');
+    await user.click(main);
+
+    fixture.componentRef.setInput('disabled', true);
+    fixture.detectChanges();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
+    expect(main).toBeDisabled();
+  });
 });
