@@ -16,7 +16,6 @@ import { WorkspaceService } from '../api/workspace.service';
 import { ClipboardService } from '../clipboard.service';
 import { ApiStub } from '../test-utils/api-stub';
 import { renderComponent } from '../test-utils/render-component';
-import { captureUnhandledRxErrors } from '../test-utils/unhandled-rx-errors';
 import { ConfirmButtonComponent } from '../utility/confirm-button/confirm-button.component';
 import { SettingsEditorComponent } from './settings-editor.component';
 
@@ -316,18 +315,17 @@ describe('SettingsEditorComponent', () => {
   });
 
   /**
-   * Verifies: a failed invitation or collaborator removal lets the error escape and shows the user
-   * nothing (current behavior).
-   * Interacts with: WorkspaceService.generateInvitation / deleteWorker (errors), captureUnhandledRxErrors.
+   * Verifies: a failed invitation or collaborator removal goes to the error list, copies no link and
+   * keeps the collaborator.
+   * Interacts with: WorkspaceService.generateInvitation / deleteWorker (errors), app-error-div (stub).
    * Data: the request fails with a 403.
    */
   it.each([
     ['Generate invitation', 'generateInvitation'],
     ['Remove', 'deleteWorker'],
-  ] as const)('shows nothing when %s fails (current behavior)', async (control, endpoint) => {
-    const errors = captureUnhandledRxErrors();
-    const failure = new Error('403');
-    const { user, errorDiv, clipboard } = await renderEditor({ [endpoint]: () => throwError(() => failure) });
+  ] as const)('shows the error when %s fails', async (control, endpoint) => {
+    const failure = { error: { message: 'ActionForbidden' } };
+    const { user, errorDiv, clipboard, fixture } = await renderEditor({ [endpoint]: () => throwError(() => failure) });
 
     if (control === 'Remove') {
       const row = screen.getByText('Grace Hopper').parentElement as HTMLElement;
@@ -336,13 +334,14 @@ describe('SettingsEditorComponent', () => {
     } else {
       await user.click(screen.getByRole('button', { name: control }));
     }
-    // rxjs reports the unhandled error from a (fake) setTimeout.
-    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
 
-    // Current behavior.
-    expect(errors).toEqual([failure]);
-    expect(errorDiv().errors).toEqual([]);
+    expect(errorDiv().errors).toEqual([failure]);
     expect(clipboard.copyToClipboard).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Generate invitation' }).querySelector('svg')).toHaveAttribute(
+      'data-icon',
+      'user-gear',
+    );
     expect(screen.getByText('Grace Hopper')).toBeInTheDocument();
   });
 

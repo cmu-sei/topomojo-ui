@@ -111,22 +111,28 @@ export class SettingsEditorComponent implements OnInit, OnChanges {
     this.api
       .generateInvitation(this.workspace.id)
       .pipe(finalize(() => {}))
-      .subscribe(result => {
-        this.inviteUrl = this.config.externalUrl(`/topo/${this.workspace.id}/invite/${result.code}`);
-        this.clipboard.copyToClipboard(this.inviteUrl);
-        this.copiedInvite = true;
-        timer(4000).subscribe(() => {
-          this.copiedInvite = false;
-        });
+      .subscribe({
+        next: result => {
+          this.inviteUrl = this.config.externalUrl(`/topo/${this.workspace.id}/invite/${result.code}`);
+          this.clipboard.copyToClipboard(this.inviteUrl);
+          this.copiedInvite = true;
+          timer(4000).subscribe(() => {
+            this.copiedInvite = false;
+          });
+        },
+        error: err => this.errors.push(err)
       });
   }
 
   delist(worker: Worker): void {
-    this.api.deleteWorker(worker).subscribe(() => {
-      const index = (this.workspace.workers || []).findIndex(w => w.subjectId === worker.subjectId);
-      if (index >= 0) {
-        this.workspace.workers?.splice(index, 1);
-      }
+    this.api.deleteWorker(worker).subscribe({
+      next: () => {
+        const index = (this.workspace.workers || []).findIndex(w => w.subjectId === worker.subjectId);
+        if (index >= 0) {
+          this.workspace.workers?.splice(index, 1);
+        }
+      },
+      error: err => this.errors.push(err)
     });
   }
 
