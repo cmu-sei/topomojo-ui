@@ -8,6 +8,7 @@ import { screen, within } from '@testing-library/angular';
 import userEvent from '@testing-library/user-event';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Observable, of, Subject, throwError } from 'rxjs';
+import { delay } from 'rxjs/operators';
 import { AdminService, HypervisorCapacity } from '../../api/admin.service';
 import { CachedConnection, JanitorReport } from '../../api/gen/models';
 import { ApiStub } from '../../test-utils/api-stub';
@@ -133,19 +134,24 @@ describe('DashboardComponent', () => {
 
   /**
    * Verifies: the capacity stream emits nothing until the first read returns, then exactly one view for it.
-   * Interacts with: DashboardComponent.capacity (its debounce and the 60 s interval), AdminService.getCapacity.
-   * Data: a read that answers 1 s after it is sent.
+   * Interacts with: DashboardComponent.capacity (its 500 ms debounce), AdminService.getCapacity.
+   * Data: a read sent after the debounce that answers 1 s later.
    */
-  it('emits one capacity view per read, and nothing before the first one returns', async () => {
-    const read = new Subject<HypervisorCapacity>();
-    const adminApi = { getCapacity: vi.fn(() => read.asObservable()), listConnections: vi.fn(() => of([])) };
+  it('emits nothing until the first capacity read returns, then one view', async () => {
+    const adminApi = {
+      getCapacity: vi.fn(() => of(capacity).pipe(delay(1000))),
+      listConnections: vi.fn(() => of([])),
+    };
     const views = recordEmissions(new DashboardComponent(adminApi as unknown as AdminService).capacity);
 
     await vi.advanceTimersByTimeAsync(500);
     expect(adminApi.getCapacity).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(999);
     expect(views).toEqual([]);
 
-    read.next(capacity);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(views).toEqual([{ data: capacity }]);
+    await vi.advanceTimersByTimeAsync(1000);
     expect(views).toEqual([{ data: capacity }]);
   });
 
@@ -325,10 +331,12 @@ describe('DashboardComponent', () => {
     [0, 'The API could not be reached.'],
   ])('explains a failed capacity read with HTTP %i', async (status, reason) => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
-    await renderDashboard(reports, () => throwError(() => new HttpErrorResponse({ status })));
+    const error = new HttpErrorResponse({ status });
+    await renderDashboard(reports, () => throwError(() => error));
 
     expect(screen.getByText(`Hypervisor figures are unavailable. ${reason}`, { exact: false })).toBeInTheDocument();
-    expect(logged.mock.calls).toEqual([['Hypervisor capacity read failed', expect.objectContaining({ status })]]);
+    expect(logged).toHaveBeenCalledExactlyOnceWith('Hypervisor capacity read failed', error);
+    expect(logged.mock.calls[0][1]).toBe(error);
     expect(screen.queryByRole('columnheader', { name: 'Host' })).not.toBeInTheDocument();
   });
 
