@@ -39,6 +39,7 @@ import { PageNotFoundComponent } from './page-not-found/page-not-found.component
 import { UserService } from './user.service';
 import { WorkspaceEditorComponent } from './workspace-editor/workspace-editor.component';
 import { fakeCssSupports } from './test-utils/css-supports';
+import { mockHubConnectionBuilder } from './test-utils/fake-hub-connection';
 
 /**
  * Serves the tracked example settings for assets/settings.json, as the app's
@@ -94,6 +95,9 @@ describe('AppModule', () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     // AppComponent validates the example settings' brand color with CSS.supports, which jsdom lacks.
     fakeCssSupports();
+    // The example settings leave apphost empty, so the hub URL is the relative `hub`. SignalR resolves a
+    // relative URL only in a browser; under Node (jsdom included) it throws while building the connection.
+    mockHubConnectionBuilder();
     AssetsBackend.requests = [];
     host = document.createElement('app-root');
     document.body.appendChild(host);
@@ -129,7 +133,7 @@ describe('AppModule', () => {
    * (the OIDC authority is set, no user is stored), and the app shell renders the configured app name.
    * This test does not check zone change detection (step 3 adds that check).
    * Interacts with: the real AppModule and every provider it imports, an HttpBackend serving
-   * src/assets/example-settings.json, oidc-client-ts with an empty localStorage.
+   * src/assets/example-settings.json, oidc-client-ts with an empty localStorage, a fake hub connection builder.
    * Data: the tracked example-settings.json (appname TopoMojo, authority https://devid.cmusei.dev).
    */
   it('starts the app with the example settings', async () => {
