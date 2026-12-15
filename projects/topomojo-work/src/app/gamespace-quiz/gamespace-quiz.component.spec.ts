@@ -220,22 +220,23 @@ describe('GamespaceQuizComponent', () => {
   });
 
   /**
-   * Verifies: a grading error whose response has no body adds a null error, and rendering it throws
-   * (current behavior).
+   * Verifies: a grading error whose response has no body shows the HTTP error's own message, and the
+   * questions stay on screen.
    * Interacts with: GamespaceService.grade (fails), the real ErrorDivComponent.
    * Data: grade fails with a 500 and an empty body.
    */
-  it('throws while rendering a grading error that has no body (current behavior)', async () => {
+  it('shows a grading error that has no body', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     const failure = new HttpErrorResponse({ status: 500, error: null });
-    const { user, fixture } = await renderQuiz(gameState(), { grade: vi.fn(() => throwError(() => failure)) });
+    const { user } = await renderQuiz(gameState(), { grade: vi.fn(() => throwError(() => failure)) });
+
     await user.click(screen.getByRole('button', { name: 'Submit' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm' }));
 
-    // Confirm runs the grade outside the Testing Library wrapper so the render can be checked on its own.
-    screen.getByRole('button', { name: 'Confirm' }).click();
-
-    // Current behavior.
-    expect(() => fixture.detectChanges()).toThrow(TypeError);
+    const errors = screen.getAllByRole('alert').filter(a => a.classList.contains('alert-danger'));
+    expect(errors.map(a => a.textContent!.replace(a.querySelector('button')?.textContent ?? '', '').trim()))
+      .toEqual(['Http failure response for (unknown url): 500 undefined']);
+    expect(screen.getByText('1. (25) Which port is open?')).toBeInTheDocument();
   });
 
   /**

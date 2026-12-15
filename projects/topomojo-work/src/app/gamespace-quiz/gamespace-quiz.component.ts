@@ -44,7 +44,7 @@ export class GamespaceQuizComponent implements OnInit, OnChanges {
 
     this.api.grade({ ...submission, id: this.state.id }).subscribe(
       (c: GameState) => this.bindState(c),
-      (err: any) => { console.log(err); this.errors.push(err.error); }
+      (err: any) => { console.log(err); this.errors.push(err); }
     );
   }
 
