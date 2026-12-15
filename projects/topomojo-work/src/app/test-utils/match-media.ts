@@ -4,12 +4,20 @@
 // A setupFiles entry. jsdom has no window.matchMedia, which ThemeService
 // reads in its constructor. The fake reports no match (a light OS theme) and
 // records listeners; `setPrefersDark()` switches it and fires them.
-// `resetMatchMedia()` runs before every test from src/test-setup.ts.
+import { expect, onTestFinished } from 'vitest';
 
 type Listener = (event: MediaQueryListEvent) => void;
 
 let prefersDark = false;
-const lists: FakeMediaQueryList[] = [];
+let resetPending = false;
+// The queries made so far, each with the test that made it. Only the current
+// test's queries are kept: earlier tests' listeners are never notified.
+let lists: { list: FakeMediaQueryList; test: string }[] = [];
+
+function currentTest(): string {
+  const { testPath, currentTestName } = expect.getState();
+  return `${testPath} > ${currentTestName}`;
+}
 
 class FakeMediaQueryList {
   private listeners: Listener[] = [];
@@ -40,31 +48,33 @@ class FakeMediaQueryList {
   }
 }
 
-/** Sets the OS color-scheme preference and notifies every query made in this test. */
+/**
+ * Sets the OS color-scheme preference and notifies the queries made in this
+ * test. Call it inside a test: the preference goes back to light when that
+ * test finishes. (A `beforeEach` here, or in src/test-setup.ts, would not do:
+ * once a spec imports this file, the bundler can put it in a shared chunk
+ * that runs once per worker, not once per spec file.)
+ */
 export function setPrefersDark(value: boolean): void {
   prefersDark = value;
-  lists.forEach((l) => l.fire());
-}
-
-/**
- * Goes back to a light OS theme and drops the queries made so far, so a later
- * test doesn't notify an earlier test's listeners. src/test-setup.ts calls it
- * before each test. (A `beforeEach` here would not do: once a spec imports
- * this file, the bundler puts it in a shared chunk that runs once per worker,
- * not once per spec file.)
- */
-export function resetMatchMedia(): void {
-  prefersDark = false;
-  lists.length = 0;
+  const test = currentTest();
+  lists.filter((l) => l.test === test).forEach((l) => l.list.fire());
+  if (!resetPending) {
+    resetPending = true;
+    onTestFinished(() => {
+      prefersDark = false;
+      resetPending = false;
+    });
+  }
 }
 
 Object.defineProperty(window, 'matchMedia', {
   configurable: true,
   writable: true,
   value: (media: string) => {
+    const test = currentTest();
     const list = new FakeMediaQueryList(media);
-    lists.push(list);
+    lists = [...lists.filter((l) => l.test === test), { list, test }];
     return list as unknown as MediaQueryList;
   },
 });
-
