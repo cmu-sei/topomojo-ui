@@ -32,6 +32,7 @@ export class GamespaceBrowserComponent implements OnInit {
   skip = 0;
   take = 100;
   count = 0;
+  errors: any[] = [];
 
   faChecked = faCheckSquare;
   faUnChecked = faSquare;
@@ -205,7 +206,8 @@ export class GamespaceBrowserComponent implements OnInit {
             this.gamespaceFavorites = new Set(ids);
             this.applySort();
           });
-      }
+      },
+      error: err => this.errors.push(err),
     });
   }
 
