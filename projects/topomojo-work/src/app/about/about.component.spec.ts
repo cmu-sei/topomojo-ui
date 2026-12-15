@@ -5,6 +5,7 @@ import { describe, it, expect } from 'vitest';
 import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { HttpTestingController } from '@angular/common/http/testing';
+import userEvent from '@testing-library/user-event';
 import { screen, within } from '@testing-library/angular';
 import { AlertModule } from 'ngx-bootstrap/alert';
 import { environment } from '../../environments/environment';
@@ -182,5 +183,24 @@ describe('AboutComponent', () => {
     expect(screen.getByText(`Versions: UI ${environment.VERSION}, API API ERROR!`)).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent('Unable to load API version.');
     expect(fixture.nativeElement.querySelector('main')).toHaveClass('col-lg-8');
+  });
+
+  /**
+   * Verifies: dismissing the version error removes the sidebar when it has no links, and the main column goes back to
+   * full width.
+   * Interacts with: HttpTestingController (the version request answers 503), real ErrorDivComponent's Close button.
+   * Data: disableExternalLinks true, so the error is the sidebar's only content.
+   */
+  it('drops the sidebar when the only error is dismissed', async () => {
+    const { answer, container, fixture } = await renderAbout();
+    answer({ disableExternalLinks: true }, '/api/health/version', null);
+    expect(container.querySelector('aside')).not.toBeNull();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    fixture.detectChanges();
+
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(container.querySelector('aside')).toBeNull();
+    expect(container.querySelector('main')).toHaveClass('col-lg-12');
   });
 });

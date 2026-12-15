@@ -22,7 +22,6 @@ type UiSettings = {
 export class AboutComponent implements OnInit {
   uiVersion = environment.VERSION;
   apiVersion = '—';
-  versionError = '';
   errors: Error[] = [];
 
   disableExternalLinks = false;
@@ -65,8 +64,7 @@ export class AboutComponent implements OnInit {
 
       catchError(() => {
         this.apiVersion = 'API ERROR!';
-        this.versionError = 'Unable to load API version.';
-        this.errors = [new Error(this.versionError)];
+        this.errors = [new Error('Unable to load API version.')];
         return of('');
       })
     )
