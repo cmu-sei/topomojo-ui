@@ -161,15 +161,24 @@ export class FakeTextModel implements Pick<editor.ITextModel, ModelMembers> {
     return { startLineNumber: 1, startColumn: 1, endLineNumber: lines.length, endColumn: lines[lines.length - 1].length + 1 };
   }
 
-  /** The text offset of a position, clamped to its line as Monaco clamps it. */
+  /**
+   * The text offset of a position, clamped as Monaco clamps it: a line before
+   * the first is the start of the text, a line after the last is its end, and
+   * a column is kept within its line.
+   */
   private offsetOf(p: IPosition): number {
     const lines = this.text.split('\n');
-    const line = Math.min(Math.max(p.lineNumber, 1), lines.length) - 1;
+    if (p.lineNumber < 1) {
+      return 0;
+    }
+    if (p.lineNumber > lines.length) {
+      return this.text.length;
+    }
     let offset = 0;
-    for (let i = 0; i < line; i++) {
+    for (let i = 0; i < p.lineNumber - 1; i++) {
       offset += lines[i].length + 1;
     }
-    return offset + Math.min(Math.max(p.column, 1), lines[line].length + 1) - 1;
+    return offset + Math.min(Math.max(p.column, 1), lines[p.lineNumber - 1].length + 1) - 1;
   }
 }
 
