@@ -6,7 +6,7 @@ TopoMojo is part of the [Crucible](https://cmu-sei.github.io/crucible/) framewor
 
 ## Unit tests
 
-The unit tests run on [Vitest](https://vitest.dev) through Angular's `@angular/build:unit-test` builder, in jsdom, with zone change detection like the apps. `ng test` runs both projects (`topomojo-work` and `topomojo-launchpoint`). They need Node 22.15 or later (work's test setup uses `module.registerHooks`); CI and the dev container use Node 24.
+The unit tests run on [Vitest](https://vitest.dev) through Angular's `@angular/build:unit-test` builder, in jsdom, with zone change detection like the apps. `ng test` runs both projects (`topomojo-work` and `topomojo-launchpoint`). They need Node 24, which CI and the dev container use, or Node 22.15 or later on the 22 line (work's test setup uses `module.registerHooks`).
 
 | Script | What it does |
 | --- | --- |
