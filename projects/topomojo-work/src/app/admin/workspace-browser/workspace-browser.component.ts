@@ -17,7 +17,7 @@ import {
   faSortDown,
   faInfoCircle,
 } from '@fortawesome/free-solid-svg-icons';
-import { BehaviorSubject, EMPTY, interval, merge, Observable, of, Subject } from 'rxjs';
+import { BehaviorSubject, interval, merge, Observable, of, Subject } from 'rxjs';
 import { catchError, debounceTime, filter, switchMap, tap } from 'rxjs/operators';
 import { Search, Workspace, WorkspaceSummary } from '../../api/gen/models';
 import { WorkspaceService } from '../../api/workspace.service';
@@ -37,7 +37,7 @@ export class WorkspaceBrowserComponent implements OnInit {
   selected: WorkspaceSummary[] = [];
   viewed: WorkspaceSummary | undefined = undefined;
   viewChange$ = new BehaviorSubject<WorkspaceSummary | undefined>(this.viewed);
-  uploaded$: Observable<string[]>;
+  uploaded$: Observable<string[] | null>;
   upload$ = new Subject<File[]>();
   detail$: Observable<Workspace>;
   search: Search = { term: '', skip: 0, take: 100 };
@@ -84,11 +84,12 @@ export class WorkspaceBrowserComponent implements OnInit {
       tap(() => (this.error_msg = '')),
       switchMap(f => api.uploadWorkspaces(f as File[]).pipe(
         catchError(e => {
-          this.error_msg = e.statusText;
-          return EMPTY;
+          this.error_msg = e.error?.message || `Upload failed (HTTP ${e.status}).`;
+          // Clears the results of an earlier upload.
+          return of(null);
         })
       )),
-      tap(r => this.refresh$.next(true))
+      tap(r => { if (r) { this.refresh$.next(true); } })
     );
 
     this.detail$ = this.viewChange$.pipe(

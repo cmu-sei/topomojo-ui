@@ -365,12 +365,15 @@ describe('WorkspaceBrowserComponent', () => {
   });
 
   /**
-   * Verifies: a failed upload shows the error's status text and no Upload Results box.
+   * Verifies: a failed upload shows the server's message, or the HTTP status when there is none (an HTTP/2 reply
+   * has no reason phrase, which Angular reports as "OK"), and no Upload Results box.
    * Interacts with: the zip file input, WorkspaceService.uploadWorkspaces (fails), ngx-bootstrap alert.
-   * Data: export.zip; a 400 Bad Request.
+   * Data: export.zip; a 400 with a message body, then a 413 with no body and status text "OK".
    */
-  it('shows the status of a failed upload', async () => {
-    const failure = new HttpErrorResponse({ status: 400, statusText: 'Bad Request' });
+  it.each([
+    [new HttpErrorResponse({ status: 400, statusText: 'Bad Request', error: { message: 'Invalid export' } }), 'Invalid export'],
+    [new HttpErrorResponse({ status: 413, statusText: 'OK' }), 'Upload failed (HTTP 413).'],
+  ])('shows the reason for a failed upload: %#', async (failure, shown) => {
     const { workspaceApi, user, container } = await renderWorkspaces({ upload: () => throwError(() => failure) });
     const input = container.querySelector('input[type=file]') as HTMLInputElement;
 
@@ -378,8 +381,32 @@ describe('WorkspaceBrowserComponent', () => {
     await flush();
 
     expect(workspaceApi.uploadWorkspaces).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('alert')).toHaveTextContent('Bad Request');
+    expect(screen.getByRole('alert')).toHaveTextContent(shown);
     expect(screen.queryByText('Upload Results:')).not.toBeInTheDocument();
+  });
+
+  /**
+   * Verifies: a failed upload clears the results of an earlier successful one and does not reload the list.
+   * Interacts with: the zip file input, WorkspaceService.uploadWorkspaces (succeeds, then fails), WorkspaceService.list.
+   * Data: a.zip imports "a"; b.zip fails with a 500.
+   */
+  it('clears earlier upload results when an upload fails', async () => {
+    let call = 0;
+    const { workspaceApi, user, container } = await renderWorkspaces({
+      upload: () => (call++ === 0 ? of(['a']) : throwError(() => new HttpErrorResponse({ status: 500 }))),
+    });
+    const input = container.querySelector('input[type=file]') as HTMLInputElement;
+    await user.upload(input, new File(['zip'], 'a.zip', { type: 'application/zip' }));
+    await flush();
+    expect(screen.getByText('Upload Results:')).toBeInTheDocument();
+    const listCalls = workspaceApi.list.mock.calls.length;
+
+    await user.upload(input, new File(['zip'], 'b.zip', { type: 'application/zip' }));
+    await flush();
+
+    expect(screen.queryByText('Upload Results:')).not.toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('Upload failed (HTTP 500).');
+    expect(workspaceApi.list).toHaveBeenCalledTimes(listCalls);
   });
 
   /**
