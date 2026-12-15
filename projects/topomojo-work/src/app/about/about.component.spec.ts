@@ -4,10 +4,11 @@
 import { describe, it, expect } from 'vitest';
 import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
 import { HttpTestingController } from '@angular/common/http/testing';
 import { screen, within } from '@testing-library/angular';
+import { AlertModule } from 'ngx-bootstrap/alert';
 import { environment } from '../../environments/environment';
+import { CamelspacePipe } from '../utility/camelspace.pipe';
 import { ErrorDivComponent } from '../utility/error-div/error-div.component';
 import { renderComponent } from '../test-utils/render-component';
 import { AboutComponent } from './about.component';
@@ -18,7 +19,7 @@ describe('AboutComponent', () => {
   const license = 'https://github.com/cmu-sei/TopoMojo/blob/master/LICENSE.md';
 
   async function renderAbout() {
-    const result = await renderComponent(AboutComponent, { declarations: [ErrorDivComponent] });
+    const result = await renderComponent(AboutComponent, { declarations: [ErrorDivComponent, CamelspacePipe], imports: [AlertModule] });
     const http = TestBed.inject(HttpTestingController);
     /** Answers settings.json, then (unless it failed) the version request at the expected URL. */
     const answer = (settings: object | null, versionUrl = '/api/health/version', version: string | null = '2.5.0+build.7') => {
@@ -164,9 +165,8 @@ describe('AboutComponent', () => {
   });
 
   /**
-   * Verifies: a failed settings or version request shows API ERROR! in the versions line and adds an error
-   * section whose message is not rendered: the message is projected into app-error-div, which has no
-   * content slot and is given no errors (current behavior).
+   * Verifies: a failed settings or version request shows API ERROR! in the versions line and the message in
+   * the sidebar's error section.
    * Interacts with: HttpTestingController (settings.json answers 404; separately, the version request answers 503),
    * real ErrorDivComponent.
    * Data: each failure in turn.
@@ -174,17 +174,13 @@ describe('AboutComponent', () => {
   it.each([
     ['settings.json', null, null],
     ['the version request', {}, null],
-  ] as const)('reports a failed %s without showing its message (current behavior)', async (_which, settings, version) => {
+  ] as const)('shows the message when %s fails', async (_which, settings, version) => {
     const { answer, fixture } = await renderAbout();
 
     answer(settings, '/api/health/version', version);
 
     expect(screen.getByText(`Versions: UI ${environment.VERSION}, API API ERROR!`)).toBeInTheDocument();
-    const errorDiv = fixture.debugElement.query(By.directive(ErrorDivComponent));
-    expect(errorDiv).not.toBeNull();
-    // Current behavior.
-    expect(screen.queryByText('Unable to load API version.')).not.toBeInTheDocument();
-    expect(errorDiv.nativeElement).toBeEmptyDOMElement();
+    expect(screen.getByRole('alert')).toHaveTextContent('Unable to load API version.');
     expect(fixture.nativeElement.querySelector('main')).toHaveClass('col-lg-8');
   });
 });
