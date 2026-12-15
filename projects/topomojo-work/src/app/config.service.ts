@@ -60,8 +60,8 @@ export class ConfigService {
     private http: HttpClient,
     private location: Location
   ) {
-    this.local = this.getLocal();
     this.storageKey += `__${window.location.host}${this.location.prepareExternalUrl('')}`;
+    this.local = this.getLocal();
   }
 
   // use setting, or relative
