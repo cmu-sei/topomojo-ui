@@ -147,7 +147,7 @@ export class AuthService {
         this.mgr.signoutRedirect()
         .then(() => { })
         .catch(err => {
-          console.log(err.text());
+          console.log(err);
         });
       } else {
         this.onTokenExpired();
