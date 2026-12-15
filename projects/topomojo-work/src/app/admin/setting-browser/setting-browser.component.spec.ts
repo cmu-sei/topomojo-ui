@@ -7,7 +7,7 @@ import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { screen } from '@testing-library/angular';
 import userEvent from '@testing-library/user-event';
 import { TooltipModule } from 'ngx-bootstrap/tooltip';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, of, Subject, throwError } from 'rxjs';
 import { AdminService, ThemeInfo } from '../../api/admin.service';
 import { ApiStub } from '../../test-utils/api-stub';
 import { fakeObjectUrls } from '../../test-utils/object-url';
@@ -155,7 +155,55 @@ describe('SettingBrowserComponent', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Upload failed (413 Payload Too Large).');
     expect(preview().style.backgroundImage).toBe(background);
     expect(preview()).toHaveAccessibleName(name);
+    expect(document.documentElement.style.getPropertyValue('--app-bg-image')).toBe(background);
     expect(urls.revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:test/1');
+  });
+
+  /**
+   * Verifies: when a second upload fails after the first succeeded, the preview shows the first upload's saved
+   * background, the one applied to the page, not the first image's freed local URL.
+   * Interacts with: AdminService.uploadBackground (two held-back replies), URL.createObjectURL/revokeObjectURL
+   * (fakeObjectUrls), document.documentElement.
+   * Data: a.png picked, then b.png while a.png uploads; a.png saves as a.png on the server, then b.png fails with 500.
+   */
+  it('restores the last saved background when an overlapping upload fails', async () => {
+    fakeObjectUrls();
+    const replies = [new Subject<ThemeInfo>(), new Subject<ThemeInfo>()];
+    const user = userEvent.setup();
+    const { fixture } = await renderSettings({ uploadBackground: () => replies.shift()! });
+    const [first, second] = replies;
+
+    await user.upload(input(), png('a.png'));
+    await user.upload(input(), png('b.png'));
+    first.next({ backgroundUrl: 'http://test-api/bg/a.png' });
+    second.error(new HttpErrorResponse({ status: 500, statusText: 'Server Error' }));
+    fixture.detectChanges();
+
+    expect(preview().style.backgroundImage).toBe('url("http://test-api/bg/a.png")');
+    expect(document.documentElement.style.getPropertyValue('--app-bg-image')).toBe('url("http://test-api/bg/a.png")');
+  });
+
+  /**
+   * Verifies: a background cleared while an upload is running stays cleared when that upload fails.
+   * Interacts with: AdminService.uploadBackground (held back, then fails), AdminService.clearBackground.
+   * Data: a saved background; bg.png picked, Clear clicked, then the upload fails with 500.
+   */
+  it('keeps a background cleared during an upload when the upload fails', async () => {
+    fakeObjectUrls();
+    const reply = new Subject<ThemeInfo>();
+    const user = userEvent.setup();
+    const { fixture } = await renderSettings({
+      getTheme: () => of({ backgroundUrl: 'http://test-api/bg/saved.png' }),
+      uploadBackground: () => reply,
+    });
+
+    await user.upload(input(), png());
+    await user.click(screen.getByRole('button', { name: 'Remove the custom background and return to the default.' }));
+    reply.error(new HttpErrorResponse({ status: 500, statusText: 'Server Error' }));
+    fixture.detectChanges();
+
+    expect(preview()).toHaveAccessibleName('No background selected');
+    expect(document.documentElement).not.toHaveClass('has-bg-image');
   });
 
   /**
