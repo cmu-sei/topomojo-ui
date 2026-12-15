@@ -11,12 +11,18 @@ type Listener = (event: MediaQueryListEvent) => void;
 let prefersDark = false;
 let resetPending = false;
 // The queries made so far, each with the test that made it. Only the current
-// test's queries are kept: earlier tests' listeners are never notified.
+// test's queries are kept: earlier tests' listeners are never notified. A query
+// made outside a test (module scope, `beforeAll`) is kept under its spec file
+// and notified by every test in that file.
 let lists: { list: FakeMediaQueryList; test: string }[] = [];
 
 function currentTest(): string {
   const { testPath, currentTestName } = expect.getState();
-  return `${testPath} > ${currentTestName}`;
+  return currentTestName ? `${testPath} > ${currentTestName}` : `${testPath}`;
+}
+
+function notified(entry: { test: string }, test: string): boolean {
+  return entry.test === test || test.startsWith(`${entry.test} > `);
 }
 
 class FakeMediaQueryList {
@@ -58,7 +64,7 @@ class FakeMediaQueryList {
 export function setPrefersDark(value: boolean): void {
   prefersDark = value;
   const test = currentTest();
-  lists.filter((l) => l.test === test).forEach((l) => l.list.fire());
+  lists.filter((l) => notified(l, test)).forEach((l) => l.list.fire());
   if (!resetPending) {
     resetPending = true;
     onTestFinished(() => {
@@ -74,7 +80,7 @@ Object.defineProperty(window, 'matchMedia', {
   value: (media: string) => {
     const test = currentTest();
     const list = new FakeMediaQueryList(media);
-    lists = [...lists.filter((l) => l.test === test), { list, test }];
+    lists = [...lists.filter((l) => notified(l, test)), { list, test }];
     return list as unknown as MediaQueryList;
   },
 });
