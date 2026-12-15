@@ -11,6 +11,7 @@ import { Observable, of, Subject, throwError } from 'rxjs';
 import { AdminService, HypervisorCapacity } from '../../api/admin.service';
 import { CachedConnection, JanitorReport } from '../../api/gen/models';
 import { ApiStub } from '../../test-utils/api-stub';
+import { recordEmissions } from '../../test-utils/record-emissions';
 import { renderComponent } from '../../test-utils/render-component';
 import { ClipspanComponent } from '../../utility/clipspan/clipspan.component';
 import { DashboardComponent } from './dashboard.component';
@@ -128,6 +129,24 @@ describe('DashboardComponent', () => {
 
     expect(screen.queryByText('Loading…')).not.toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Host' })).toBeInTheDocument();
+  });
+
+  /**
+   * Verifies: the capacity stream emits nothing until the first read returns, then exactly one view for it.
+   * Interacts with: DashboardComponent.capacity (its debounce and the 60 s interval), AdminService.getCapacity.
+   * Data: a read that answers 1 s after it is sent.
+   */
+  it('emits one capacity view per read, and nothing before the first one returns', async () => {
+    const read = new Subject<HypervisorCapacity>();
+    const adminApi = { getCapacity: vi.fn(() => read.asObservable()), listConnections: vi.fn(() => of([])) };
+    const views = recordEmissions(new DashboardComponent(adminApi as unknown as AdminService).capacity);
+
+    await vi.advanceTimersByTimeAsync(500);
+    expect(adminApi.getCapacity).toHaveBeenCalledTimes(1);
+    expect(views).toEqual([]);
+
+    read.next(capacity);
+    expect(views).toEqual([{ data: capacity }]);
   });
 
   /**
@@ -309,7 +328,7 @@ describe('DashboardComponent', () => {
     await renderDashboard(reports, () => throwError(() => new HttpErrorResponse({ status })));
 
     expect(screen.getByText(`Hypervisor figures are unavailable. ${reason}`, { exact: false })).toBeInTheDocument();
-    expect(logged).toHaveBeenCalledWith('Hypervisor capacity read failed', expect.any(HttpErrorResponse));
+    expect(logged.mock.calls).toEqual([['Hypervisor capacity read failed', expect.objectContaining({ status })]]);
     expect(screen.queryByRole('columnheader', { name: 'Host' })).not.toBeInTheDocument();
   });
 
