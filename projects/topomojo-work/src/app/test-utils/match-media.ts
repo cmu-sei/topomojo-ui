@@ -14,8 +14,7 @@
 // this file, the bundler can put it in a shared chunk that runs once per
 // worker, so a `beforeEach` here (or in src/test-setup.ts) does not run for
 // every spec file.
-import { onTestFinished } from 'vitest';
-import { getCurrentTest } from 'vitest/suite';
+import { onTestFinished, TestRunner } from 'vitest';
 
 type Listener = (event: MediaQueryListEvent) => void;
 
@@ -59,7 +58,8 @@ class FakeMediaQueryList {
  */
 export function setPrefersDark(value: boolean): void {
   prefersDark = value;
-  lists.forEach((l) => l.fire());
+  // A query created by a listener during this change only sees later changes.
+  [...lists].forEach((l) => l.fire());
   if (!resetPending) {
     resetPending = true;
     onTestFinished(() => {
@@ -74,7 +74,7 @@ Object.defineProperty(window, 'matchMedia', {
   writable: true,
   value: (media: string) => {
     const list = new FakeMediaQueryList(media);
-    if (getCurrentTest()) {
+    if (TestRunner.getCurrentTest()) {
       lists.add(list);
       onTestFinished(() => {
         lists.delete(list);

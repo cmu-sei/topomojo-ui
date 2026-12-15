@@ -9,7 +9,8 @@ describe('matchMedia fake', () => {
   let outsideTest: MediaQueryList;
   const outsideListener = vi.fn();
   let earlierTest: MediaQueryList;
-  const earlierListener = vi.fn();
+  // A plain array, not vi.fn(): clearMocks clears mock calls before each test, and the second test reads these.
+  const earlierEvents: boolean[] = [];
 
   beforeAll(() => {
     outsideTest = window.matchMedia(DARK);
@@ -23,23 +24,25 @@ describe('matchMedia fake', () => {
    */
   it('notifies the queries made in the same test', () => {
     earlierTest = window.matchMedia(DARK);
-    earlierTest.addEventListener('change', earlierListener);
+    earlierTest.addEventListener('change', (event) => earlierEvents.push(event.matches));
     expect(earlierTest.matches).toBe(false);
 
     setPrefersDark(true);
 
     expect(earlierTest.matches).toBe(true);
-    expect(earlierListener).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ matches: true, media: DARK }));
+    expect(earlierEvents).toEqual([true]);
   });
 
   /**
    * Verifies: the preference is light again in the next test, and a change there reaches neither the previous test's
    * query nor one made outside a test (in beforeAll), which still reports the preference.
+   * Runs after the previous test, which made the earlier query and switched to dark.
    * Interacts with: window.matchMedia (the fake), setPrefersDark.
    * Data: the previous test's query, the beforeAll query, a new query.
    */
   it('resets after each test and never notifies another test or a query made outside one', () => {
-    earlierListener.mockClear();
+    expect(earlierEvents, 'the previous test made its query and switched to dark').toEqual([true]);
+    expect(earlierTest.matches).toBe(false);
     const current = window.matchMedia(DARK);
     const currentListener = vi.fn();
     current.addEventListener('change', currentListener);
@@ -48,7 +51,7 @@ describe('matchMedia fake', () => {
     setPrefersDark(true);
 
     expect(currentListener).toHaveBeenCalledOnce();
-    expect(earlierListener).not.toHaveBeenCalled();
+    expect(earlierEvents).toEqual([true]);
     expect(outsideListener).not.toHaveBeenCalled();
     expect(outsideTest.matches).toBe(true);
   });
