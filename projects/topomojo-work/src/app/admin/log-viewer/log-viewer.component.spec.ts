@@ -167,7 +167,7 @@ describe('LogViewerComponent', () => {
    */
   it('shows no check when the clipboard write fails', async () => {
     const user = userEvent.setup();
-    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new DOMException('denied', 'NotAllowedError'));
+    const write = vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new DOMException('denied', 'NotAllowedError'));
     const { fixture, container } = await renderLog();
     const first = entryBlocks(container)[0];
     await user.click(within(first).getByRole('button', { name: 'Expand stack trace' }));
@@ -177,7 +177,7 @@ describe('LogViewerComponent', () => {
     await flush();
     fixture.detectChanges();
 
-    expect(await navigator.clipboard.readText()).toBe('');
+    expect(write).toHaveBeenCalledOnce();
     expect(icon(copy)).toBe('clipboard');
   });
 
