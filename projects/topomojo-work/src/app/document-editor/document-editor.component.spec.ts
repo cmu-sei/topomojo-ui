@@ -7,7 +7,7 @@ import { ComponentFixture } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { screen, within } from '@testing-library/angular';
 import userEvent from '@testing-library/user-event';
-import { BehaviorSubject, Observable, of, Subject, throwError } from 'rxjs';
+import { BehaviorSubject, NEVER, Observable, of, Subject, throwError } from 'rxjs';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { ButtonsModule } from 'ngx-bootstrap/buttons';
 import { TooltipModule } from 'ngx-bootstrap/tooltip';
@@ -358,6 +358,59 @@ describe('DocumentEditorComponent', () => {
       fixture.detectChanges();
 
       expect(documentApi.updateDocument).toHaveBeenCalledExactlyOnceWith(WS.id, 'R!first');
+    });
+
+    /**
+     * Verifies: an unlock queued by a collaborator's edit before the workspace changes does not open the previous
+     * document while the next one is still loading, and the next document unlocks as usual once loaded.
+     * Interacts with: DocumentService.getDocument (the second workspace's answer held back),
+     * NotificationService.documentEvents (DOCUMENT.UPDATED), FakeMonacoEditor (optionUpdates).
+     * Data: a collaborator's edit at 0 s, the switch at 3 s, the second document answered at 9 s.
+     */
+    it('keeps the editor locked while the next document loads, even with an unlock queued', async () => {
+      const second = workspace('ws-2222-bbbb', 'Second');
+      const secondDoc = new Subject<string>();
+      const { fixture, hub } = await renderEditor({
+        getDocument: vi.fn((id: string) => (id === second.id ? secondDoc : of('first'))),
+      });
+      const first = await loadDocument(fixture);
+      await unlock(fixture);
+      hub.documentEvents.next(remoteEdit([{ c: [{ r: { s: { l: 1, c: 1 }, e: { l: 1, c: 1 } }, t: 'R' }], t: 1000, u: {}, p: [], b: 900 }]));
+      await vi.advanceTimersByTimeAsync(3000);
+
+      fixture.componentRef.setInput('summary', second);
+      fixture.detectChanges();
+      await vi.advanceTimersByTimeAsync(6000);
+
+      expect(fixture.componentInstance.readOnly).toBe(true);
+      expect(first.optionUpdates.at(-1)).toEqual({ readOnly: true });
+
+      secondDoc.next('second');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      await unlock(fixture);
+      expect(fixture.componentInstance.readOnly).toBe(false);
+    });
+
+    /**
+     * Verifies: an edit whose autosave is still in flight when the editor closes is saved again on close, since no
+     * save has confirmed it.
+     * Interacts with: DocumentService.updateDocument (the autosave never answers), FakeMonacoEditor.type.
+     * Data: "!" typed into "first", the autosave sent 5 s later, then the editor destroyed.
+     */
+    it('saves an edit again on close when its autosave has not answered', async () => {
+      const { fixture, documentApi } = await renderEditor({ docs: { [WS.id]: 'first' } });
+      documentApi.updateDocument.mockReturnValueOnce(NEVER);
+      const editor = await loadDocument(fixture);
+      await unlock(fixture);
+      editor.type('!');
+      await vi.advanceTimersByTimeAsync(6000);
+      expect(documentApi.updateDocument).toHaveBeenCalledExactlyOnceWith(WS.id, '!first');
+
+      fixture.destroy();
+
+      expect(documentApi.updateDocument).toHaveBeenCalledTimes(2);
+      expect(documentApi.updateDocument).toHaveBeenLastCalledWith(WS.id, '!first');
     });
 
     /**
