@@ -67,10 +67,6 @@ class Emitter<T> {
   fire(e: T): void {
     [...this.listeners].forEach((l) => l(e));
   }
-
-  get count(): number {
-    return this.listeners.length;
-  }
 }
 
 /** A Monaco Selection as a plain object with the methods the app calls on one. */
@@ -195,8 +191,6 @@ export class FakeMonacoEditor implements Pick<CodeEditor, EditorMembers> {
   readonly executedEdits: { source: string | null | undefined; edits: editor.IIdentifiedSingleEditOperation[] }[] = [];
   /** The decorations currently applied (the last `deltaDecorations` set). */
   decorations: editor.IModelDeltaDecoration[] = [];
-  /** Every `restoreViewState` call. */
-  readonly restoredViewStates: (editor.ICodeEditorViewState | null)[] = [];
   /** Messages shown through the editor's message controller (`showMessage`). */
   readonly messages: { message: string; position: IPosition | null }[] = [];
   focusCount = 0;
@@ -303,7 +297,6 @@ export class FakeMonacoEditor implements Pick<CodeEditor, EditorMembers> {
 
   /** Puts the cursors back, firing the cursor events Monaco fires (source 'restoreState'). */
   restoreViewState(state: editor.ICodeEditorViewState | null): void {
-    this.restoredViewStates.push(state);
     if (!state?.cursorState.length) {
       return;
     }
@@ -346,26 +339,9 @@ export class FakeMonacoEditor implements Pick<CodeEditor, EditorMembers> {
     this.setSelectionsFrom(ranges, source, reason, direction);
   }
 
-  scrollTo(scrollTop: number): void {
-    this.scroll.fire({ scrollTop } as ScrollEvent);
-  }
-
-  focusEditorWidget(): void {
-    this.focusWidget.fire();
-  }
-
-  blurEditorWidget(): void {
-    this.blurWidget.fire();
-  }
-
   /** What Monaco fires when the user types into a read-only editor. */
   attemptReadOnlyEdit(): void {
     this.readOnlyEdit.fire();
-  }
-
-  /** How many listeners the parent registered on content changes. */
-  get contentListenerCount(): number {
-    return this.content.count;
   }
 
   private setSelectionsFrom(ranges: IRange[], source: string, reason: editor.CursorChangeReason, direction: 'ltr' | 'rtl' = 'ltr'): void {
@@ -411,8 +387,6 @@ export class FakeMonacoEditorComponent implements AfterViewInit, OnDestroy, Cont
 
   /** The editor the parent currently holds. */
   editor?: FakeMonacoEditor;
-  /** Every editor created, oldest first. */
-  readonly editors: FakeMonacoEditor[] = [];
   /** The form value last written by the parent. */
   value = '';
   disabled = false;
@@ -492,7 +466,6 @@ export class FakeMonacoEditorComponent implements AfterViewInit, OnDestroy, Cont
     });
     created.onDidBlurEditorWidget(() => this.onTouched());
     this.editor = created;
-    this.editors.push(created);
     Promise.resolve().then(() => {
       if (this.editor === created) {
         this.onInit.emit(created);
