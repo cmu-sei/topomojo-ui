@@ -182,6 +182,20 @@ describe('DashboardComponent', () => {
   });
 
   /**
+   * Verifies: a negative CPU figure leaves the bar empty rather than drawing it backwards.
+   * Interacts with: the usage bar template.
+   * Data: CPU at -5%.
+   */
+  it('keeps the bar at 0% when the CPU figure is negative', async () => {
+    const node = { ...capacity.nodes[0], cpuUsagePercent: -5 };
+    await renderDashboard(reports, () => of({ ...capacity, nodes: [node], storage: [] }));
+
+    const cpu = screen.getByRole('progressbar', { name: 'CPU on esx-1' });
+    expect(cpu).toHaveAttribute('aria-valuenow', '0');
+    expect(cpu.firstElementChild).toHaveStyle({ width: '0%' });
+  });
+
+  /**
    * Verifies: an unavailable host is muted, badged Unavailable and drawn with neutral bars; zero total memory
    * reads 0%.
    * Interacts with: the usage bar template.
@@ -300,12 +314,12 @@ describe('DashboardComponent', () => {
   });
 
   /**
-   * Verifies: Retry after a failed read reads again and shows the figures when it succeeds.
-   * Interacts with: AdminService.getCapacity.
+   * Verifies: Retry after a failed read reads again and shows the figures when it succeeds; only the failed read is logged.
+   * Interacts with: AdminService.getCapacity, console.error.
    * Data: a 503, then a good read.
    */
   it('shows the figures after Retry succeeds', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
     const reads = [throwError(() => new HttpErrorResponse({ status: 503 })), of(capacity)];
     const { fixture, adminApi, user } = await renderDashboard(reports, () => reads.shift()!);
 
@@ -314,6 +328,7 @@ describe('DashboardComponent', () => {
     fixture.detectChanges();
 
     expect(adminApi.getCapacity).toHaveBeenCalledTimes(2);
+    expect(logged).toHaveBeenCalledExactlyOnceWith('Hypervisor capacity read failed', expect.any(HttpErrorResponse));
     expect(screen.queryByText(/Hypervisor figures are unavailable/)).not.toBeInTheDocument();
     expect(capacityRow('esx-1')).toBeInTheDocument();
   });
