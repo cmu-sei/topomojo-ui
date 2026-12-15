@@ -10,7 +10,8 @@ describe('matchMedia fake', () => {
   const outsideListener = vi.fn();
   let earlierTest: MediaQueryList;
   // A plain array, not vi.fn(): clearMocks clears mock calls before each test, and the second test reads these.
-  const earlierEvents: boolean[] = [];
+  const earlierEvents: Pick<MediaQueryListEvent, 'matches' | 'media'>[] = [];
+  const darkEvent = { matches: true, media: DARK };
 
   beforeAll(() => {
     outsideTest = window.matchMedia(DARK);
@@ -24,13 +25,13 @@ describe('matchMedia fake', () => {
    */
   it('notifies the queries made in the same test', () => {
     earlierTest = window.matchMedia(DARK);
-    earlierTest.addEventListener('change', (event) => earlierEvents.push(event.matches));
+    earlierTest.addEventListener('change', ({ matches, media }) => earlierEvents.push({ matches, media }));
     expect(earlierTest.matches).toBe(false);
 
     setPrefersDark(true);
 
     expect(earlierTest.matches).toBe(true);
-    expect(earlierEvents).toEqual([true]);
+    expect(earlierEvents).toEqual([darkEvent]);
   });
 
   /**
@@ -41,7 +42,7 @@ describe('matchMedia fake', () => {
    * Data: the previous test's query, the beforeAll query, a new query.
    */
   it('resets after each test and never notifies another test or a query made outside one', () => {
-    expect(earlierEvents, 'the previous test made its query and switched to dark').toEqual([true]);
+    expect(earlierEvents, 'the previous test made its query and switched to dark').toEqual([darkEvent]);
     expect(earlierTest.matches).toBe(false);
     const current = window.matchMedia(DARK);
     const currentListener = vi.fn();
@@ -51,8 +52,34 @@ describe('matchMedia fake', () => {
     setPrefersDark(true);
 
     expect(currentListener).toHaveBeenCalledOnce();
-    expect(earlierEvents).toEqual([true]);
+    expect(earlierEvents).toEqual([darkEvent]);
     expect(outsideListener).not.toHaveBeenCalled();
     expect(outsideTest.matches).toBe(true);
+  });
+
+  /**
+   * Verifies: a query made by a listener while a change is being delivered misses that change and hears the next one.
+   * Interacts with: window.matchMedia (the fake), setPrefersDark.
+   * Data: the dark color-scheme query, made once by the first query's listener.
+   */
+  it('notifies a query made during a change only of later changes', () => {
+    const first = window.matchMedia(DARK);
+    const made: MediaQueryList[] = [];
+    const madeListener = vi.fn();
+    first.addEventListener('change', () => {
+      if (made.length === 0) {
+        made.push(window.matchMedia(DARK));
+        made[0].addEventListener('change', madeListener);
+      }
+    });
+
+    setPrefersDark(true);
+
+    expect(made).toHaveLength(1);
+    expect(madeListener).not.toHaveBeenCalled();
+
+    setPrefersDark(false);
+
+    expect(madeListener).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ matches: false, media: DARK }));
   });
 });
