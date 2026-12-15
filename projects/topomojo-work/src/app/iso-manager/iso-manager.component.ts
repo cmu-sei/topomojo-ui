@@ -4,8 +4,8 @@
 import { HttpEvent, HttpEventType } from '@angular/common/http';
 import { Component, Input, OnChanges, OnInit, SimpleChanges, ViewChild } from '@angular/core';
 import { faFile } from '@fortawesome/free-solid-svg-icons';
-import { Subject } from 'rxjs';
-import { debounceTime, finalize, mergeMap, tap } from 'rxjs/operators';
+import { EMPTY, Subject } from 'rxjs';
+import { catchError, debounceTime, finalize, mergeMap, tap } from 'rxjs/operators';
 import { FileService } from '../api/file.service';
 import { IsoSelectorComponent } from '../iso-selector/iso-selector.component';
 
@@ -35,7 +35,12 @@ export class IsoManagerComponent implements OnInit, OnChanges {
       // tap((f: File) => console.log(f.name + ' ' + f.size)),
       mergeMap((f: File) => api.uploadIso(this.guid, f).pipe(
         tap((e: HttpEvent<any>) => this.progress(e, f)),
-        finalize(() => this.progressEnd(f))
+        finalize(() => this.progressEnd(f)),
+        // Caught per file, so a failed upload is marked and later files still upload.
+        catchError((err: Error) => {
+          this.markFailed(f, err);
+          return EMPTY;
+        })
       ), 3),
     ).subscribe();
 
@@ -67,11 +72,22 @@ export class IsoManagerComponent implements OnInit, OnChanges {
     const item = this.pending.find(i => i.name === f.name);
     if (!!item) {
       item.progress = progress;
+      item.error = undefined;
     } else {
       this.pending.push({
         name: f.name,
         progress
       });
+    }
+  }
+
+  markFailed(f: File, error: Error): void {
+    const item = this.pending.find(i => i.name === f.name);
+    if (!!item) {
+      item.progress = 0;
+      item.error = error;
+    } else {
+      this.pending.push({ name: f.name, progress: 0, error });
     }
   }
 
