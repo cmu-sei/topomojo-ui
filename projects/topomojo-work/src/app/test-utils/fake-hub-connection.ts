@@ -140,13 +140,7 @@ export function mockHubConnectionBuilder(
   const withAutomaticReconnect = vi
     .spyOn(proto, 'withAutomaticReconnect')
     .mockReturnThis();
-  // withStatefulReconnect exists from @microsoft/signalr 8; this app is on 7.
-  if ('withStatefulReconnect' in proto) {
-    vi.spyOn(
-      proto as unknown as { withStatefulReconnect: () => unknown },
-      'withStatefulReconnect',
-    ).mockReturnThis();
-  }
+  vi.spyOn(proto, 'withStatefulReconnect').mockReturnThis();
   vi.spyOn(proto, 'configureLogging').mockReturnThis();
   vi.spyOn(proto, 'build').mockImplementation(() => {
     const connection = new FakeHubConnection();
