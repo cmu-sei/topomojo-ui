@@ -262,7 +262,10 @@ describe('DocumentEditorComponent', () => {
       await unlock(fixture);
       editor.type('Intro ');
 
-      await user.click(screen.getByRole('button', { name: SAVE }));
+      const save = screen.getByRole('button', { name: SAVE });
+      await user.click(save);
+      // Closes the hover tooltip, whose positioning runs every animation frame while it is open.
+      await user.unhover(save);
 
       expect(documentApi.updateDocument).toHaveBeenCalledTimes(1);
       expect(documentApi.updateDocument).toHaveBeenCalledWith(WS.id, 'Intro # Lab\n\nStart here.');
