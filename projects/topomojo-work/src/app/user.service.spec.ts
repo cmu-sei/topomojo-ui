@@ -36,8 +36,9 @@ describe('UserService', () => {
       oidcUser: { profile } as unknown as User,
       auth_header: vi.fn(() => 'Bearer test-token'),
       redirectUrl: '',
+      signingOut: false as boolean,
       expireToken: vi.fn(),
-    } satisfies Pick<AuthService, 'tokenState$' | 'oidcUser' | 'auth_header' | 'redirectUrl' | 'expireToken'>;
+    } satisfies Pick<AuthService, 'tokenState$' | 'oidcUser' | 'auth_header' | 'redirectUrl' | 'signingOut' | 'expireToken'>;
     const user = apiUser({ isCreator: true });
     const profileApi = {
       register: vi.fn(opts.register ?? (() => of(user))),
@@ -285,6 +286,31 @@ describe('UserService', () => {
     expect(auth.expireToken).not.toHaveBeenCalled();
     expect(router.navigate).not.toHaveBeenCalled();
     expect(users.at(-1)).toEqual(user);
+  });
+
+  /**
+   * Verifies: after an in-app Logout, a token renewed during the logout wait doesn't cancel the sign-out: the token is
+   * expired, the user cleared and the app goes home once the wait runs out, and the Logout flag is cleared.
+   * Interacts with: ProfileService.logout (never answers), AuthService (signingOut, tokenState$, expireToken),
+   * Router.navigate, console.error.
+   * Data: a registered user, Logout (signingOut set, then an expired token), a valid token 2 s later; 5 s pass.
+   */
+  it('signs the user out after Logout even when the token is renewed during the logout wait', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { tokenState$, auth, profileApi, router, users } = setup();
+    profileApi.logout.mockReturnValue(NEVER);
+    vi.advanceTimersByTime(1000);
+
+    auth.signingOut = true;
+    tokenState$.next(AuthTokenState.expired);
+    vi.advanceTimersByTime(2000);
+    tokenState$.next(AuthTokenState.valid);
+    vi.advanceTimersByTime(3000);
+
+    expect(auth.expireToken).toHaveBeenCalledTimes(1);
+    expect(router.navigate.mock.calls).toEqual([[['/']]]);
+    expect(users.at(-1)).toBeNull();
+    expect(auth.signingOut).toBe(false);
   });
 
   /**

@@ -511,7 +511,8 @@ describe('AuthService', () => {
     });
 
     /**
-     * Verifies: logout without autoLogout ends the session locally: the token is expired and the user removed.
+     * Verifies: logout without autoLogout ends the session locally: the token is expired and the user removed, with
+     * the sign-out marked as the user's own.
      * Interacts with: UserManager.removeUser, UserManager.signoutRedirect.
      * Data: a signed-in user, autoLogout unset.
      */
@@ -523,6 +524,7 @@ describe('AuthService', () => {
       expect(states.at(-1)).toBe(AuthTokenState.expired);
       expect(mgr.removeUser).toHaveBeenCalledTimes(1);
       expect(mgr.signoutRedirect).not.toHaveBeenCalled();
+      expect(auth.signingOut).toBe(true);
     });
 
     /**
