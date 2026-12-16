@@ -19,6 +19,7 @@ import { renderComponent } from '../../test-utils/render-component';
 import { flush } from '../../test-utils/unhandled-rx-errors';
 import { ClipspanComponent } from '../../utility/clipspan/clipspan.component';
 import { ConfirmButtonComponent } from '../../utility/confirm-button/confirm-button.component';
+import { CamelspacePipe } from '../../utility/camelspace.pipe';
 import { SpinnerComponent } from '../../utility/spinner/spinner.component';
 import { WorkspaceBrowserComponent } from './workspace-browser.component';
 
@@ -100,7 +101,7 @@ describe('WorkspaceBrowserComponent', () => {
       uploadWorkspaces: vi.fn(options.upload ?? ((_files: File[]) => of(['imported red team', 'imported cyan']))),
     } satisfies ApiStub<WorkspaceService>;
     const result = await renderComponent(WorkspaceBrowserComponent, {
-      declarations: [PagerStub, VmControllerStub, WorkspaceCreatorStub, ClipspanComponent, ConfirmButtonComponent, SpinnerComponent],
+      declarations: [PagerStub, VmControllerStub, WorkspaceCreatorStub, ClipspanComponent, ConfirmButtonComponent, SpinnerComponent, CamelspacePipe],
       imports: [FontAwesomeModule, AlertModule, TooltipModule],
       providers: [{ provide: WorkspaceService, useValue: workspaceApi }],
     });
@@ -365,13 +366,15 @@ describe('WorkspaceBrowserComponent', () => {
   });
 
   /**
-   * Verifies: a failed upload shows the server's message, or the HTTP status when there is none (an HTTP/2 reply
-   * has no reason phrase, which Angular reports as "OK"), and no Upload Results box.
+   * Verifies: a failed upload shows the server's message (an error name spaced into words), or the HTTP status when
+   * there is none (an HTTP/2 reply has no reason phrase, which Angular reports as "OK"), and no Upload Results box.
    * Interacts with: the zip file input, WorkspaceService.uploadWorkspaces (fails), ngx-bootstrap alert.
-   * Data: export.zip; a 400 with a message body, then a 413 with no body and status text "OK".
+   * Data: export.zip; a 400 with a message body, a 403 whose message is an error name, and a 413 with no body and
+   * status text "OK".
    */
   it.each([
     [new HttpErrorResponse({ status: 400, statusText: 'Bad Request', error: { message: 'Invalid export' } }), 'Invalid export'],
+    [new HttpErrorResponse({ status: 403, statusText: 'Forbidden', error: { message: 'ActionForbidden' } }), 'Action Forbidden'],
     [new HttpErrorResponse({ status: 413, statusText: 'OK' }), 'Upload failed (HTTP 413).'],
   ])('shows the reason for a failed upload: %#', async (failure, shown) => {
     const { workspaceApi, user, container } = await renderWorkspaces({ upload: () => throwError(() => failure) });
@@ -397,12 +400,13 @@ describe('WorkspaceBrowserComponent', () => {
     });
     const input = container.querySelector('input[type=file]') as HTMLInputElement;
     await user.upload(input, new File(['zip'], 'a.zip', { type: 'application/zip' }));
-    await flush();
+    // Past the list's 500 ms refresh debounce, so the success's reload is counted before the baseline.
+    await vi.advanceTimersByTimeAsync(500);
     expect(screen.getByText('Upload Results:')).toBeInTheDocument();
     const listCalls = workspaceApi.list.mock.calls.length;
 
     await user.upload(input, new File(['zip'], 'b.zip', { type: 'application/zip' }));
-    await flush();
+    await vi.advanceTimersByTimeAsync(500);
 
     expect(screen.queryByText('Upload Results:')).not.toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent('Upload failed (HTTP 500).');
