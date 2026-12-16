@@ -245,6 +245,28 @@ describe('IsoManagerComponent', () => {
   });
 
   /**
+   * Verifies: a file still queued when the workspace changes starts in the current workspace, and its row shows in
+   * that workspace's list (current behavior: queued files go to the workspace shown when their turn comes).
+   * Interacts with: the guid input (setInput), FileService.uploadIso (three uploads at a time).
+   * Data: four files dropped on ws-1, then guid ws-2; a.iso finishes, so d.iso starts and fails.
+   */
+  it('shows a queued upload in the list of the workspace it starts in (current behavior)', async () => {
+    const { fileApi, drop, finish, fixture, uploads } = await renderManager();
+    drop(file('a.iso'), file('b.iso'), file('c.iso'), file('d.iso'));
+    fixture.componentRef.setInput('guid', 'ws-2');
+    fixture.detectChanges();
+
+    finish('a.iso');
+    // Current behavior.
+    expect(fileApi.uploadIso).toHaveBeenLastCalledWith('ws-2', expect.objectContaining({ name: 'd.iso' }));
+    uploads.get('d.iso')!.error(new HttpErrorResponse({ status: 500 }));
+    fixture.detectChanges();
+
+    expect(screen.getByText('d.iso')).toBeInTheDocument();
+    expect(screen.getByText('upload failed')).toBeInTheDocument();
+  });
+
+  /**
    * Verifies: an upload that ends without having reported progress does not refresh the selector
    * (current behavior).
    * Interacts with: FileService.uploadIso completion, the selector's refresh (stub method).
