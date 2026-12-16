@@ -89,6 +89,8 @@ export class DocumentEditorComponent implements OnInit, OnChanges, AfterViewInit
         catchError(err => of('')),
         map(text => ({ id, text }))
         )),
+      // A response for a workspace the input has already moved past is dropped: the next load is on its way.
+      filter(({ id }) => id === this.summary.id),
       tap(({ id }) => {
         this.resetEditorInfo();
         this.loadedId = id;

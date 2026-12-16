@@ -393,6 +393,66 @@ describe('DocumentEditorComponent', () => {
     });
 
     /**
+     * Verifies: when the workspace changes twice, a late answer for the middle workspace neither loads its document
+     * nor unlocks the editor, and the current workspace's document loads when it answers.
+     * Interacts with: DocumentService.getDocument (the second and third workspaces' answers held back),
+     * FakeMonacoEditor.
+     * Data: workspaces one, two and three; two answers during three's 500 ms debounce, then three answers.
+     */
+    it('ignores a late document for a workspace already switched away from', async () => {
+      const two = workspace('ws-2222-bbbb', 'Two');
+      const three = workspace('ws-3333-cccc', 'Three');
+      const answers = { [two.id]: new Subject<string>(), [three.id]: new Subject<string>() };
+      const { fixture } = await renderEditor({
+        getDocument: vi.fn((id: string) => answers[id] ?? of('one')),
+      });
+      const first = await loadDocument(fixture);
+      await unlock(fixture);
+      fixture.componentRef.setInput('summary', two);
+      fixture.detectChanges();
+      await vi.advanceTimersByTimeAsync(500);
+
+      fixture.componentRef.setInput('summary', three);
+      fixture.detectChanges();
+      answers[two.id].next('two');
+      fixture.detectChanges();
+      await vi.advanceTimersByTimeAsync(10000);
+
+      expect(monacoHost(fixture).editor).toBe(first);
+      expect(first.getValue()).toBe('one');
+      expect(fixture.componentInstance.readOnly).toBe(true);
+
+      answers[three.id].next('three');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(monacoHost(fixture).editor!.getValue()).toBe('three');
+    });
+
+    /**
+     * Verifies: an edit typed while its autosave is in flight stays pending after that save answers, so closing the
+     * editor saves the newer text.
+     * Interacts with: DocumentService.updateDocument (the autosave answer held back), FakeMonacoEditor.type.
+     * Data: "!" typed into "first", the autosave sent; "?" typed, the autosave answers; the editor destroyed.
+     */
+    it('keeps an edit typed during an autosave pending after the save answers', async () => {
+      const { fixture, documentApi } = await renderEditor({ docs: { [WS.id]: 'first' } });
+      const reply = new Subject<null>();
+      documentApi.updateDocument.mockReturnValueOnce(reply);
+      const editor = await loadDocument(fixture);
+      await unlock(fixture);
+      editor.type('!');
+      await vi.advanceTimersByTimeAsync(6000);
+      expect(documentApi.updateDocument).toHaveBeenCalledExactlyOnceWith(WS.id, '!first');
+
+      editor.type('?');
+      reply.next(null);
+      reply.complete();
+      fixture.destroy();
+
+      expect(documentApi.updateDocument).toHaveBeenLastCalledWith(WS.id, '!?first');
+    });
+
+    /**
      * Verifies: an edit whose autosave is still in flight when the editor closes is saved again on close, since no
      * save has confirmed it.
      * Interacts with: DocumentService.updateDocument (the autosave never answers), FakeMonacoEditor.type.
