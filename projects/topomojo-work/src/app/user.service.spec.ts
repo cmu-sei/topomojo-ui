@@ -267,6 +267,27 @@ describe('UserService', () => {
   });
 
   /**
+   * Verifies: a token renewed while the logout request is pending keeps the user signed in: no sign-out happens when
+   * the 5 s wait runs out.
+   * Interacts with: ProfileService.logout (never answers), AuthService.tokenState$, expireToken, Router.navigate.
+   * Data: a registered user, an expired token, then a valid one 2 s later; 10 s pass.
+   */
+  it('keeps the user signed in when the token is renewed during the logout wait', () => {
+    const { tokenState$, auth, profileApi, router, user, users } = setup();
+    profileApi.logout.mockReturnValue(NEVER);
+    vi.advanceTimersByTime(1000);
+
+    tokenState$.next(AuthTokenState.expired);
+    vi.advanceTimersByTime(2000);
+    tokenState$.next(AuthTokenState.valid);
+    vi.advanceTimersByTime(10000);
+
+    expect(auth.expireToken).not.toHaveBeenCalled();
+    expect(router.navigate).not.toHaveBeenCalled();
+    expect(users.at(-1)).toEqual(user);
+  });
+
+  /**
    * Verifies: a failed API logout on expiry still expires the token, clears the user and goes home, with no
    * error escaping, and the next expiry signs out again.
    * Interacts with: ProfileService.logout (errors once), AuthService.expireToken, Router.navigate,
