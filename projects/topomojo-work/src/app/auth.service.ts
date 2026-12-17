@@ -26,6 +26,8 @@ export class AuthService {
   tryAutoLogin = false;
   triedAutoLogin = false;
   oidcLogout = false;
+  /** Set by an in-app Logout until its sign-out finishes, so a token renewed meanwhile doesn't keep the user signed in. */
+  signingOut = false;
   oidcUser!: (User | null);
   public tokenState$: BehaviorSubject<AuthTokenState> = new BehaviorSubject<AuthTokenState>(AuthTokenState.unknown);
 
@@ -147,9 +149,10 @@ export class AuthService {
         this.mgr.signoutRedirect()
         .then(() => { })
         .catch(err => {
-          console.log(err.text());
+          console.log(err);
         });
       } else {
+        this.signingOut = true;
         this.onTokenExpired();
       }
     }

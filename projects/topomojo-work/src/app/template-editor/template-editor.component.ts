@@ -22,6 +22,7 @@ export class TemplateEditorComponent implements OnInit, AfterViewInit {
   refresh$ = new Subject<string>();
   revisions$: Observable<TemplateSummary[]>;
   editing = false;
+  errors: any[] = [];
 
   faEdit = faEdit;
   faLink = faLink;
@@ -52,9 +53,12 @@ export class TemplateEditorComponent implements OnInit, AfterViewInit {
       workspaceId: this.template.workspaceId
     }).pipe(
       finalize(() => s.unsubscribe())
-    ).subscribe(t => {
-      this.template = t;
-      this.toolbar.task$.next('');
+    ).subscribe({
+      next: t => {
+        this.template = t;
+        this.toolbar.task$.next('');
+      },
+      error: err => this.errors.push(err),
     });
   }
 
@@ -65,9 +69,12 @@ export class TemplateEditorComponent implements OnInit, AfterViewInit {
       workspaceId: this.template.workspaceId
     } as TemplateReLink).pipe(
       first()
-    ).subscribe(t => {
-      this.template = t;
-      this.refresh$.next(t.id);
+    ).subscribe({
+      next: t => {
+        this.template = t;
+        this.refresh$.next(t.id);
+      },
+      error: err => this.errors.push(err),
     });
   }
 
@@ -75,8 +82,9 @@ export class TemplateEditorComponent implements OnInit, AfterViewInit {
     // console.log('delete');
     const s: Subscription = this.api.delete(this.template.id).pipe(
       finalize(() => s.unsubscribe())
-    ).subscribe(
-      () => this.deleted.emit(this.template)
-    );
+    ).subscribe({
+      next: () => this.deleted.emit(this.template),
+      error: err => this.errors.push(err),
+    });
   }
 }

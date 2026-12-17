@@ -234,12 +234,11 @@ describe('WorkspacePlayerComponent', () => {
   });
 
   /**
-   * Verifies: a failed reset lets the error escape without a message and leaves the session as it was
-   * (current behavior).
-   * Interacts with: GamespaceService.delete (errors), captureUnhandledRxErrors.
+   * Verifies: a failed reset goes to the error list and leaves the session as it was.
+   * Interacts with: GamespaceService.delete (errors), app-error-div (stub), captureUnhandledRxErrors.
    * Data: a running gamespace; delete fails with a 500.
    */
-  it('shows nothing when a reset fails (current behavior)', async () => {
+  it('shows the error when a reset fails', async () => {
     const errors = captureUnhandledRxErrors();
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const failure = new Error('500');
@@ -252,9 +251,8 @@ describe('WorkspacePlayerComponent', () => {
     await user.click(screen.getByRole('button', { name: 'Confirm' }));
     await flush();
 
-    // Current behavior.
-    expect(errors).toEqual([failure]);
-    expect(stub(ErrorDivStubComponent).errors).toEqual([]);
+    expect(errors).toEqual([]);
+    expect(stub(ErrorDivStubComponent).errors).toEqual([failure]);
     expect(container.querySelector('app-spinner')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reset' })).toBeInTheDocument();
   });

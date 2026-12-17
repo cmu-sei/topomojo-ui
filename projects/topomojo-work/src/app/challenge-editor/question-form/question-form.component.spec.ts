@@ -16,7 +16,7 @@ import { QuestionFormComponent } from './question-form.component';
 const SECTION: SectionSpec = {
   name: 'Recon',
   preReqTotal: 20,
-  prereqPrevSection: 10,
+  preReqPrevSection: 10,
   questions: [
     { text: 'First?', answer: 'one', weight: 10, penalty: 0, grader: 'match', example: 'e.g. one' },
     { text: 'Second?', answer: 'two', weight: 20, penalty: 0.1, grader: 'matchAny' },

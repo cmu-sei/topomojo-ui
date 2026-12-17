@@ -4,8 +4,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { By } from '@angular/platform-browser';
-import { HttpEvent, HttpEventType, HttpResponse } from '@angular/common/http';
-import { screen } from '@testing-library/angular';
+import { HttpErrorResponse, HttpEvent, HttpEventType, HttpResponse } from '@angular/common/http';
+import { screen, within } from '@testing-library/angular';
 import { Subject } from 'rxjs';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { ProgressbarModule } from 'ngx-bootstrap/progressbar';
@@ -224,6 +224,49 @@ describe('IsoManagerComponent', () => {
   });
 
   /**
+   * Verifies: progress or a failure from an upload started in the previous workspace adds no row to the new
+   * workspace's list.
+   * Interacts with: the guid input (setInput), FileService.uploadIso (progress, then an error).
+   * Data: a.iso and b.iso dropped on ws-1 with no progress yet, then guid ws-2; a.iso reports progress and b.iso fails.
+   */
+  it('keeps a previous workspace\'s uploads out of the new workspace\'s list', async () => {
+    const { drop, send, fixture, uploads } = await renderManager();
+    drop(file('a.iso'), file('b.iso'));
+
+    fixture.componentRef.setInput('guid', 'ws-2');
+    fixture.detectChanges();
+    send('a.iso', progress(10, 100));
+    uploads.get('b.iso')!.error(new HttpErrorResponse({ status: 500 }));
+    fixture.detectChanges();
+
+    expect(screen.queryByText('a.iso')).not.toBeInTheDocument();
+    expect(screen.queryByText('b.iso')).not.toBeInTheDocument();
+    expect(screen.queryByText('upload failed')).not.toBeInTheDocument();
+  });
+
+  /**
+   * Verifies: a file still queued when the workspace changes starts in the current workspace, and its row shows in
+   * that workspace's list (current behavior: queued files go to the workspace shown when their turn comes).
+   * Interacts with: the guid input (setInput), FileService.uploadIso (three uploads at a time).
+   * Data: four files dropped on ws-1, then guid ws-2; a.iso finishes, so d.iso starts and fails.
+   */
+  it('shows a queued upload in the list of the workspace it starts in (current behavior)', async () => {
+    const { fileApi, drop, finish, fixture, uploads } = await renderManager();
+    drop(file('a.iso'), file('b.iso'), file('c.iso'), file('d.iso'));
+    fixture.componentRef.setInput('guid', 'ws-2');
+    fixture.detectChanges();
+
+    finish('a.iso');
+    // Current behavior.
+    expect(fileApi.uploadIso).toHaveBeenLastCalledWith('ws-2', expect.objectContaining({ name: 'd.iso' }));
+    uploads.get('d.iso')!.error(new HttpErrorResponse({ status: 500 }));
+    fixture.detectChanges();
+
+    expect(screen.getByText('d.iso')).toBeInTheDocument();
+    expect(screen.getByText('upload failed')).toBeInTheDocument();
+  });
+
+  /**
    * Verifies: an upload that ends without having reported progress does not refresh the selector
    * (current behavior).
    * Interacts with: FileService.uploadIso completion, the selector's refresh (stub method).
@@ -241,15 +284,17 @@ describe('IsoManagerComponent', () => {
   });
 
   /**
-   * Verifies: a failed upload lets the error escape, shows the user nothing, and stops later drops from
-   * uploading (current behavior).
+   * Verifies: a failed upload marks its file failed without the error escaping, later drops still upload, and
+   * a retry of the same file clears the mark once it reports progress.
    * Interacts with: FileService.uploadIso (errors), captureUnhandledRxErrors.
-   * Data: the first upload fails with a 413 after reporting progress; a second file dropped afterwards.
+   * Data: the first upload fails with a 413 after reporting progress; a second file dropped afterwards that
+   * fails before any progress; then the first file dropped again.
    */
-  it('stops uploading after a failed upload (current behavior)', async () => {
+  it('marks a failed upload and keeps uploading later drops', async () => {
     const errors = captureUnhandledRxErrors();
     const { fileApi, drop, send, uploads, fixture } = await renderManager();
-    const failure = new Error('413 Payload Too Large');
+    const failure = new HttpErrorResponse({ status: 413, statusText: 'Payload Too Large' });
+    const tile = (name: string) => screen.getByText(name).closest('.file') as HTMLElement;
 
     drop(file('big.iso'));
     send('big.iso', progress(10, 100));
@@ -257,10 +302,20 @@ describe('IsoManagerComponent', () => {
     fixture.detectChanges();
     await flush();
 
-    // Current behavior.
-    expect(errors).toEqual([failure]);
+    expect(errors).toEqual([]);
+    expect(within(tile('big.iso')).getByText('upload failed')).toBeInTheDocument();
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+
     drop(file('next.iso'));
-    expect(fileApi.uploadIso).toHaveBeenCalledTimes(1);
+    expect(fileApi.uploadIso).toHaveBeenCalledTimes(2);
+    uploads.get('next.iso')!.error(failure);
+    fixture.detectChanges();
+    expect(within(tile('next.iso')).getByText('upload failed')).toBeInTheDocument();
+
+    drop(file('big.iso'));
+    send('big.iso', progress(20, 100));
+    expect(within(tile('big.iso')).queryByText('upload failed')).not.toBeInTheDocument();
+    expect(within(tile('big.iso')).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '20');
+    expect(errors).toEqual([]);
   });
 });

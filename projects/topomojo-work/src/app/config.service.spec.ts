@@ -216,8 +216,9 @@ describe('ConfigService', () => {
   });
 
   describe('local settings', () => {
-    // The key ConfigService reads local settings from at startup.
-    const readKey = 'topomojo';
+    // The key local settings are stored under: one per host and base href.
+    const storedKey = (): string =>
+      `topomojo__${window.location.host}${TestBed.inject(Location).prepareExternalUrl('')}`;
 
     /**
      * Verifies: local settings are written under a key for this host and base href.
@@ -226,28 +227,26 @@ describe('ConfigService', () => {
      */
     it('writes local settings under a key for this host and base href', () => {
       setup();
-      const writeKey = `topomojo__${window.location.host}${TestBed.inject(Location).prepareExternalUrl('')}`;
 
       config.updateLocal({ browseMode: 'all' });
 
-      expect(config.storageKey).toBe(writeKey);
-      expect(JSON.parse(localStorage.getItem(writeKey)!)).toEqual({ browseMode: 'all' });
+      expect(config.storageKey).toBe(storedKey());
+      expect(JSON.parse(localStorage.getItem(storedKey())!)).toEqual({ browseMode: 'all' });
     });
 
     /**
-     * Verifies: at startup the service reads local settings from the plain 'topomojo' key, not the per-host key
-     * it writes to, so settings saved in an earlier visit are not restored (current behavior).
-     * Interacts with: localStorage.
+     * Verifies: at startup the service reads the local settings saved under this host's key, the key it writes to,
+     * and ignores a value under the plain 'topomojo' key.
+     * Interacts with: localStorage, the real Location's prepareExternalUrl().
      * Data: different values under the per-host key and the plain key.
      */
-    it('reads local settings at startup from the plain topomojo key (current behavior)', () => {
-      localStorage.setItem(`topomojo__${window.location.host}`, JSON.stringify({ browseMode: 'saved' }));
-      localStorage.setItem(readKey, JSON.stringify({ browseMode: 'all', last: '/topo/ws1' }));
+    it('reads the saved local settings at startup', () => {
+      localStorage.setItem(storedKey(), JSON.stringify({ browseMode: 'saved', last: '/topo/ws1' }));
+      localStorage.setItem('topomojo', JSON.stringify({ browseMode: 'all' }));
 
       setup();
 
-      // Current behavior.
-      expect(config.local).toEqual({ browseMode: 'all', last: '/topo/ws1' });
+      expect(config.local).toEqual({ browseMode: 'saved', last: '/topo/ws1' });
     });
 
     /**
@@ -256,7 +255,7 @@ describe('ConfigService', () => {
      * Data: an invalid JSON value under the key read at startup.
      */
     it('starts with empty local settings when the stored value is not JSON', () => {
-      localStorage.setItem(readKey, '{not json');
+      localStorage.setItem(storedKey(), '{not json');
 
       setup();
 
@@ -280,7 +279,7 @@ describe('ConfigService', () => {
      * Data: a stored theme, then an update to browseTerm.
      */
     it('merges an update into the local settings and stores it', () => {
-      localStorage.setItem(readKey, JSON.stringify({ theme: 'dark-theme' }));
+      localStorage.setItem(storedKey(), JSON.stringify({ theme: 'dark-theme' }));
       setup();
 
       config.updateLocal({ browseTerm: 'web' });
@@ -309,7 +308,7 @@ describe('ConfigService', () => {
      * Data: a stored last URL /topo/ws1.
      */
     it('restores the last URL only once', () => {
-      localStorage.setItem(readKey, JSON.stringify({ last: '/topo/ws1' }));
+      localStorage.setItem(storedKey(), JSON.stringify({ last: '/topo/ws1' }));
       setup();
 
       expect(config.lastUrl).toBe('/topo/ws1');
@@ -322,7 +321,7 @@ describe('ConfigService', () => {
      * Data: a stored last URL, then an update before the first read.
      */
     it('skips restoring the last URL once local settings have been updated', () => {
-      localStorage.setItem(readKey, JSON.stringify({ last: '/topo/ws1' }));
+      localStorage.setItem(storedKey(), JSON.stringify({ last: '/topo/ws1' }));
       setup();
 
       config.updateLocal({ last: '/topo/ws2' });

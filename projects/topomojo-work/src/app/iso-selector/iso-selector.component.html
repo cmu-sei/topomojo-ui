@@ -34,6 +34,8 @@
   <app-spinner></app-spinner>
 </div>
 
+<div *ngIf="!loading && loadFailed" class="text-danger small my-2">The ISO list could not be loaded.</div>
+
 <div *ngIf="deleteError" class="alert alert-danger alert-dismissible mt-2">
   {{deleteError}}
   <button type="button" class="close" (click)="deleteError = ''">&times;</button>

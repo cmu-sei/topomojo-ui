@@ -474,7 +474,7 @@ export interface IsoSpec {
 export interface SectionSpec {
   name?: string;
   text?: string;
-  prereqPrevSection?: number;
+  preReqPrevSection?: number;
   preReqTotal?: number;
   questions?: QuestionSpec[];
 }
@@ -529,8 +529,8 @@ export interface QuestionView {
 
 export interface SectionView {
   name?: string;
-  prereqTotalWeight: number;
-  prereqPrevSection: number;
+  preReqTotal: number;
+  preReqPrevSection: number;
   score: number;
   text: string;
   questions: QuestionView[];

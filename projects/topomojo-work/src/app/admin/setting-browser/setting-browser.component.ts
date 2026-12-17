@@ -13,6 +13,8 @@ import { faSearch, faSortUp, faSortDown, faInfoCircle } from '@fortawesome/free-
 })
 export class SettingBrowserComponent implements OnInit {
   previewUrl: string | null = null;
+  // The background the server last confirmed; a failed upload puts the preview back to it.
+  private savedUrl: string | null = null;
   error = '';
   uploading = false;
   faInfoCircle = faInfoCircle;
@@ -62,8 +64,10 @@ export class SettingBrowserComponent implements OnInit {
         URL.revokeObjectURL(localPreview);
       },
       error: (err) => {
+        this.previewUrl = this.savedUrl;
         this.uploading = false;
         this.error = `Upload failed (${err.status} ${err.statusText}).`;
+        URL.revokeObjectURL(localPreview);
       },
     });
 
@@ -84,6 +88,7 @@ export class SettingBrowserComponent implements OnInit {
   }
 
   private applyBackground(url: string | null): void {
+    this.savedUrl = url;
     const root = this.document.documentElement;
     root.style.setProperty('--app-bg-image', url ? `url("${url}")` : 'none');
     root.classList.toggle('has-bg-image', !!url);

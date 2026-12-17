@@ -26,6 +26,7 @@ export class GamespaceStateComponent implements OnInit, OnChanges, OnDestroy {
   protected hasQuestions = false;
   isAdmin = false;
   orphanedVmCount = 0;
+  errors: any[] = [];
 
   private destroy$ = new Subject<void>();
   private gameChange$ = new BehaviorSubject<GameState | null>(null);
@@ -79,7 +80,8 @@ export class GamespaceStateComponent implements OnInit, OnChanges, OnDestroy {
     this.api.start(this.game.id).pipe(
       finalize(() => this.deploying = false)
     ).subscribe(
-      gs => this.updateGame(gs)
+      gs => this.updateGame(gs),
+      err => this.errors.push(err)
     );
   }
 
@@ -89,7 +91,8 @@ export class GamespaceStateComponent implements OnInit, OnChanges, OnDestroy {
     this.api.stop(this.game.id).pipe(
       finalize(() => this.deploying = false)
     ).subscribe(
-      gs => this.updateGame(gs)
+      gs => this.updateGame(gs),
+      err => this.errors.push(err)
     );
   }
 

@@ -30,6 +30,7 @@
   <small *ngIf="source.length === 100" class="text-warning">
     Results limited to 100. Refine your search term to narrow the list.
   </small>
+  <small *ngIf="loadFailed" class="text-danger">The machine list could not be loaded.</small>
 </div>
 
 <hr/>

@@ -15,8 +15,8 @@
   <div class="row">
     <main
       class="col-12"
-      [class.col-lg-8]="showResources || !!versionError"
-      [class.col-lg-12]="!(showResources || !!versionError)">
+      [class.col-lg-8]="showResources || errors.length"
+      [class.col-lg-12]="!(showResources || errors.length)">
       <section class="mb-4">
         <h3 class="h5">About</h3>
         <p class="mb-2">
@@ -123,7 +123,7 @@
       </section>
     </main>
 
-    <aside *ngIf="showResources || !!versionError" class="col-12 col-lg-4">
+    <aside *ngIf="showResources || errors.length" class="col-12 col-lg-4">
       <div class="sticky-top" style="top: 1rem;">
         <section *ngIf="showResources" class="mb-4">
           <h3 class="h6 text-uppercase text-muted mb-2">Resources</h3>
@@ -149,8 +149,8 @@
 
           </ul>
         </section>
-        <section *ngIf="versionError" class="mb-4">
-          <app-error-div *ngIf="versionError">{{ versionError }}</app-error-div>
+        <section *ngIf="errors.length" class="mb-4">
+          <app-error-div [errors]="errors"></app-error-div>
         </section>
       </div>
     </aside>

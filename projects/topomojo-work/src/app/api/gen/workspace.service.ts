@@ -148,12 +148,6 @@ export class GeneratedWorkspaceService extends GeneratedService {
       )
     );
   }
-  public exportWorkspaces(ids: string[]): Observable<any> {
-    return this.http.post<any>(this.conf.api + '/admin/export', ids);
-  }
-  public importWorkspaces(): Observable<string[]> {
-    return this.http.get<any>(this.conf.api + '/admin/import');
-  }
   public downloadWorkspaces(ids: string[]): Observable<any> {
     const headers = { responseType: 'blob' as 'json' };
     return this.http.post<Blob>(

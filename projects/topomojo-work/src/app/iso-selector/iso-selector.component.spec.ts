@@ -711,14 +711,19 @@ describe('IsoSelectorComponent', () => {
     });
 
     /**
-     * Verifies: a failed admin load clears the list and the spinner, and later refreshes load nothing
-     * (current behavior).
-     * Interacts with: AdminService.getAllIsos (errors), the Refresh button.
-     * Data: getAllIsos fails with a 403; Refresh clicked after.
+     * Verifies: a failed load shows an empty list with a message, and the next refresh loads again and
+     * clears the message.
+     * Interacts with: AdminService.getAllIsos (errors once), the Refresh button.
+     * Data: getAllIsos fails with a 403, then returns one global ISO; Refresh clicked after the failure.
      */
-    it('stops reloading after a failed load (current behavior)', async () => {
+    it('shows a failed load and loads again on refresh', async () => {
       const workspaceApi = { getIsos: vi.fn(() => of<IsoFile[]>([])) } satisfies ApiStub<WorkspaceService>;
-      const adminApi = { getAllIsos: vi.fn(() => throwError(() => new Error('403'))) } satisfies ApiStub<AdminService>;
+      const adminApi = {
+        getAllIsos: vi
+          .fn<() => Observable<IsoFile[]>>()
+          .mockReturnValueOnce(throwError(() => new Error('403')))
+          .mockReturnValue(of([iso(`${GLOBAL_WORKSPACE_ID}/tools.iso`)])),
+      } satisfies ApiStub<AdminService>;
       const { fixture, container } = await renderComponent(IsoSelectorComponent, {
         imports: [FontAwesomeModule, ButtonsModule, TooltipModule],
         declarations: [ConfirmButtonComponent, SpinnerComponent, PagerStubComponent, ClipspanStubComponent],
@@ -734,11 +739,15 @@ describe('IsoSelectorComponent', () => {
       expect(adminApi.getAllIsos).toHaveBeenCalledTimes(1);
       expect(screen.queryByRole('table')).not.toBeInTheDocument();
       expect(container.querySelector('app-spinner')).not.toBeInTheDocument();
+      expect(screen.getByText('The ISO list could not be loaded.')).toBeInTheDocument();
 
-      // Current behavior.
       await userEvent.click(screen.getByRole('button', { name: /Refresh/ }));
       await vi.advanceTimersByTimeAsync(500);
-      expect(adminApi.getAllIsos).toHaveBeenCalledTimes(1);
+      fixture.detectChanges();
+
+      expect(adminApi.getAllIsos).toHaveBeenCalledTimes(2);
+      expect(screen.getByRole('table')).toHaveTextContent('tools.iso');
+      expect(screen.queryByText('The ISO list could not be loaded.')).not.toBeInTheDocument();
     });
   });
 });

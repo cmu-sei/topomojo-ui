@@ -246,10 +246,25 @@ describe('DashboardComponent', () => {
     await renderDashboard();
 
     const row = capacityRow('vsan');
-    // Current behavior.
-    expect(text(row)).toContain('vsan on esx-1shared');
+    expect(text(row)).toContain('vsan on esx-1, shared');
     expect(text(row)).toContain('3% · 512 GB of 20.0 TB');
     expect(screen.getByRole('progressbar', { name: 'Storage vsan' })).toHaveAttribute('aria-valuenow', '3');
+  });
+
+  /**
+   * Verifies: a storage row names only what it has: the node, sharing, or neither.
+   * Interacts with: AdminService.getCapacity.
+   * Data: three stores: local to esx-1, shared with no node, and neither.
+   */
+  it.each([
+    { node: 'esx-1', shared: false, label: 'local on esx-1' },
+    { node: undefined, shared: true, label: 'local shared' },
+    { node: undefined, shared: false, label: 'local' },
+  ])('labels a store with node $node and shared $shared as "$label"', async ({ node, shared, label }) => {
+    const store = { name: 'local', node, shared, available: true, totalMb: 1024, usedMb: 0 };
+    await renderDashboard(reports, () => of({ ...capacity, storage: [store] }));
+
+    expect(text(within(capacityRow('local')).getAllByRole('cell')[0])).toBe(label);
   });
 
   /**

@@ -122,7 +122,7 @@
 </div>
 
 <div *ngIf="error_msg">
-  <alert type="danger" [dismissible]="true">{{error_msg}}</alert>
+  <alert type="danger" [dismissible]="true">{{error_msg | camelspace}}</alert>
 </div>
 
 <app-pager [skip]="skip" [take]="take" [count]="count" (changed)="paged($event)"></app-pager>

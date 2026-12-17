@@ -30,6 +30,8 @@ export class WorkspaceBrowserComponent implements OnInit {
   take = 100;
   count = 0;
   mode = 'workspace';
+  workspaceListFailed = false;
+  gamespaceListFailed = false;
 
   faFilter = faFilter;
   faSync = faSyncAlt;
@@ -50,7 +52,16 @@ export class WorkspaceBrowserComponent implements OnInit {
 
     const workspaceList$ = this.refresh$.pipe(
       debounceTime(150),
-      switchMap(() => this.api.list({ ...this.search, filter: ['my'] })),
+      // Each list catches its own failed load, so it shows empty and the next refresh loads again.
+      switchMap(() =>
+        this.api.list({ ...this.search, filter: ['my'] }).pipe(
+          tap(() => (this.workspaceListFailed = false)),
+          catchError(() => {
+            this.workspaceListFailed = true;
+            return of([] as WorkspaceSummary[]);
+          })
+        )
+      ),
       shareReplay(1)
     );
 
@@ -69,9 +80,15 @@ export class WorkspaceBrowserComponent implements OnInit {
         zip(
           this.gsapi.list({ ...this.search, filter: ['active'] }),
           this.api.list({ ...this.search, filter: ['play'] })
+        ).pipe(
+          map(([gs, ws]) => [...gs, ...(ws as unknown as Gamespace[])]),
+          tap(() => (this.gamespaceListFailed = false)),
+          catchError(() => {
+            this.gamespaceListFailed = true;
+            return of([] as Gamespace[]);
+          })
         )
       ),
-      map(([gs, ws]) => [...gs, ...(ws as unknown as Gamespace[])]),
       shareReplay(1)
     );
 

@@ -492,26 +492,27 @@ describe('AuthService', () => {
     });
 
     /**
-     * Verifies: a failed sign-out redirect calls text() on the error, so an Error rejects unhandled (current behavior).
-     * Interacts with: UserManager.signoutRedirect (rejects), captureUnhandledRejections.
+     * Verifies: a failed sign-out redirect logs the error and leaves no unhandled rejection.
+     * Interacts with: UserManager.signoutRedirect (rejects), console.log, captureUnhandledRejections.
      * Data: a signed-in user, autoLogout true, the redirect failing with an Error.
      */
-    it('lets a failed sign-out redirect reject unhandled (current behavior)', async () => {
+    it('logs a failed sign-out redirect', async () => {
       const { auth, mgr } = await setup({ autoLogout: true });
-      mgr.signoutRedirect.mockImplementation(() => Promise.reject(new Error('network down')));
+      const failure = new Error('network down');
+      mgr.signoutRedirect.mockImplementation(() => Promise.reject(failure));
       const rejections = captureUnhandledRejections();
+      log.mockClear();
 
       auth.logout();
       await flush();
 
-      // Current behavior.
-      expect(rejections).toHaveLength(1);
-      expect(rejections[0]).toBeInstanceOf(TypeError);
-      expect(String(rejections[0])).toMatch(/err\.text is not a function/);
+      expect(rejections).toEqual([]);
+      expect(log).toHaveBeenCalledExactlyOnceWith(failure);
     });
 
     /**
-     * Verifies: logout without autoLogout ends the session locally: the token is expired and the user removed.
+     * Verifies: logout without autoLogout ends the session locally: the token is expired and the user removed, with
+     * the sign-out marked as the user's own.
      * Interacts with: UserManager.removeUser, UserManager.signoutRedirect.
      * Data: a signed-in user, autoLogout unset.
      */
@@ -523,6 +524,7 @@ describe('AuthService', () => {
       expect(states.at(-1)).toBe(AuthTokenState.expired);
       expect(mgr.removeUser).toHaveBeenCalledTimes(1);
       expect(mgr.signoutRedirect).not.toHaveBeenCalled();
+      expect(auth.signingOut).toBe(true);
     });
 
     /**

@@ -61,7 +61,7 @@
         <td>
           {{ s.name }}
           <small *ngIf="s.node" class="text-muted">on {{ s.node }}</small>
-          <small *ngIf="s.shared" class="text-muted">shared</small>
+          <small *ngIf="s.shared" class="text-muted">{{ s.node ? ', shared' : 'shared' }}</small>
           <span *ngIf="!s.available" class="badge badge-secondary ml-1">Unavailable</span>
         </td>
         <td>

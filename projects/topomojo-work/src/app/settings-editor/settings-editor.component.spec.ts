@@ -16,7 +16,6 @@ import { WorkspaceService } from '../api/workspace.service';
 import { ClipboardService } from '../clipboard.service';
 import { ApiStub } from '../test-utils/api-stub';
 import { renderComponent } from '../test-utils/render-component';
-import { captureUnhandledRxErrors } from '../test-utils/unhandled-rx-errors';
 import { ConfirmButtonComponent } from '../utility/confirm-button/confirm-button.component';
 import { SettingsEditorComponent } from './settings-editor.component';
 
@@ -233,25 +232,28 @@ describe('SettingsEditorComponent', () => {
   });
 
   /**
-   * Verifies: a failed save goes to the error list, and later edits are no longer saved (current
-   * behavior).
+   * Verifies: a failed save goes to the error list and leaves the workspace unchanged, and the next edit
+   * still saves.
    * Interacts with: WorkspaceService.update (errors once), app-error-div (stub).
    * Data: the first update fails with a 403; then the tags are edited.
    */
-  it('stops saving after a failed save (current behavior)', async () => {
+  it('lists a failed save and saves the next edit', async () => {
     const failure = { error: { message: 'ActionForbidden' } };
     let calls = 0;
-    const { workspaceApi, edit, errorDiv, fixture } = await renderEditor({
+    const { workspaceApi, edit, errorDiv, fixture, ws } = await renderEditor({
       update: () => (calls++ === 0 ? throwError(() => failure) : of(null)),
     });
 
     await edit('Title', 'Web Lab 2');
     fixture.detectChanges();
     expect(errorDiv().errors).toEqual([failure]);
+    expect(ws.name).toBe('Web Exploits Lab');
 
     await edit('Tags', 'web');
-    // Current behavior.
-    expect(workspaceApi.update).toHaveBeenCalledTimes(1);
+    expect(workspaceApi.update).toHaveBeenCalledTimes(2);
+    expect(workspaceApi.update).toHaveBeenLastCalledWith(expect.objectContaining({ name: 'Web Lab 2', tags: 'web' }));
+    expect(ws.tags).toBe('web');
+    expect(errorDiv().errors).toEqual([failure]);
   });
 
   /**
@@ -313,18 +315,17 @@ describe('SettingsEditorComponent', () => {
   });
 
   /**
-   * Verifies: a failed invitation or collaborator removal lets the error escape and shows the user
-   * nothing (current behavior).
-   * Interacts with: WorkspaceService.generateInvitation / deleteWorker (errors), captureUnhandledRxErrors.
+   * Verifies: a failed invitation or collaborator removal goes to the error list, copies no link and
+   * keeps the collaborator.
+   * Interacts with: WorkspaceService.generateInvitation / deleteWorker (errors), app-error-div (stub).
    * Data: the request fails with a 403.
    */
   it.each([
     ['Generate invitation', 'generateInvitation'],
     ['Remove', 'deleteWorker'],
-  ] as const)('shows nothing when %s fails (current behavior)', async (control, endpoint) => {
-    const errors = captureUnhandledRxErrors();
-    const failure = new Error('403');
-    const { user, errorDiv, clipboard } = await renderEditor({ [endpoint]: () => throwError(() => failure) });
+  ] as const)('shows the error when %s fails', async (control, endpoint) => {
+    const failure = { error: { message: 'ActionForbidden' } };
+    const { user, errorDiv, clipboard, fixture } = await renderEditor({ [endpoint]: () => throwError(() => failure) });
 
     if (control === 'Remove') {
       const row = screen.getByText('Grace Hopper').parentElement as HTMLElement;
@@ -333,13 +334,14 @@ describe('SettingsEditorComponent', () => {
     } else {
       await user.click(screen.getByRole('button', { name: control }));
     }
-    // rxjs reports the unhandled error from a (fake) setTimeout.
-    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
 
-    // Current behavior.
-    expect(errors).toEqual([failure]);
-    expect(errorDiv().errors).toEqual([]);
+    expect(errorDiv().errors).toEqual([failure]);
     expect(clipboard.copyToClipboard).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Generate invitation' }).querySelector('svg')).toHaveAttribute(
+      'data-icon',
+      'user-gear',
+    );
     expect(screen.getByText('Grace Hopper')).toBeInTheDocument();
   });
 

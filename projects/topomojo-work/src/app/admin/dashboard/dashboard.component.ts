@@ -3,7 +3,7 @@
 
 import { Component, OnInit } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { faMailBulk, faPaperPlane, faInfoCircle, faSortUp, faSortDown } from '@fortawesome/free-solid-svg-icons';
+import { faPaperPlane, faInfoCircle, faSortUp, faSortDown } from '@fortawesome/free-solid-svg-icons';
 import { BehaviorSubject, interval, merge, Observable, of } from 'rxjs';
 import { catchError, debounceTime, map, switchMap } from 'rxjs/operators';
 import { AdminService, HypervisorCapacity } from '../../api/admin.service';
@@ -23,12 +23,10 @@ export class DashboardComponent implements OnInit {
   connections!: Observable<CachedConnection[]>;
   capacityRefresh$ = new BehaviorSubject<boolean>(true);
   capacity!: Observable<CapacityView>;
-  importResult!: Observable<string[]>;
   janitorResult!: Observable<JanitorReport[]>;
   janitorReports: JanitorReport[] = [];
   janitorSort = { column: 'age', ascending: false };
   announcement = '';
-  exportIds = '';
 
   faSend = faPaperPlane;
   faInfoCircle = faInfoCircle;
@@ -118,17 +116,6 @@ export class DashboardComponent implements OnInit {
         this.announcement = '';
       }
     );
-  }
-
-  import(): void {
-    this.importResult = this.api.import();
-  }
-
-  export(): void {
-    const ids = this.exportIds.split(/[,\ ]/).map(v => +v);
-    this.api.export(
-      ids
-    ).subscribe(() => this.exportIds = '');
   }
 
   trackById(i: number, item: CachedConnection): string {

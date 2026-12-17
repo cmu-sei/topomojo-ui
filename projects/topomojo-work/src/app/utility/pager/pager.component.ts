@@ -27,8 +27,4 @@ export class PagerComponent implements OnInit {
   prev(): void {
     this.changed.next(Math.max(0, this.skip - this.take));
   }
-
-  top(): void {
-    this.changed.next(0);
-  }
 }

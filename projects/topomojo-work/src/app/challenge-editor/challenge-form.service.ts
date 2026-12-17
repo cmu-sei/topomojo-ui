@@ -65,7 +65,7 @@ export class ChallengeFormService {
       name: s?.name,
       text: [s?.text],
       preReqTotal: [s?.preReqTotal || 0, Validators.pattern(/\d*/)],
-      preReqPrevSection: [s?.prereqPrevSection || 0, Validators.pattern(/d*/)],
+      preReqPrevSection: [s?.preReqPrevSection || 0, Validators.min(0)],
       questions: this.fb.array(
         s?.questions?.map(q => this.mapQuestion(q)) || []
       )

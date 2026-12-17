@@ -20,7 +20,6 @@ export class AppComponent {
   title = 'launchpoint';
   state$: Observable<GameState>;
   starting$ = new Subject<GameState>();
-  stopping$ = new Subject<GameState>();
   ending$ = new Subject<GameState>();
   acting = false;
   showDetail = false;
@@ -48,10 +47,6 @@ export class AppComponent {
     const actions$ = scheduled([
       this.starting$.pipe(
         switchMap(g => api.start(g.id || '')),
-        tap(() => this.acting = false)
-      ),
-      this.stopping$.pipe(
-        switchMap(g => api.stop(g.id || '')),
         tap(() => this.acting = false)
       ),
       this.ending$.pipe(
@@ -103,10 +98,6 @@ export class AppComponent {
   start(s: GameState): void {
     this.acting = true;
     this.starting$.next(s);
-  }
-  stop(s: GameState): void {
-    this.acting = true;
-    this.stopping$.next(s);
   }
   done(s: GameState): void {
     this.acting = true;

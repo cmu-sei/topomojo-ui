@@ -293,11 +293,11 @@ describe('GamespaceComponent', () => {
     });
 
     /**
-     * Verifies: a failed invitation shows nothing and copies nothing; the error escapes unhandled (current behavior).
-     * Interacts with: GamespaceService.invite (fails), ClipboardService.copyToClipboard, captureUnhandledRxErrors.
+     * Verifies: a failed invitation shows its error and copies nothing.
+     * Interacts with: GamespaceService.invite (fails), ClipboardService.copyToClipboard, the real ErrorDivComponent, captureUnhandledRxErrors.
      * Data: invite fails with a 403.
      */
-    it('lets a failed invitation escape unhandled (current behavior)', async () => {
+    it('shows a failed invitation', async () => {
       const errors = captureUnhandledRxErrors();
       const failure = new HttpErrorResponse({ status: 403 });
       const { clipboard, user, settle } = await renderGamespace({ api: { invite: vi.fn(() => throwError(() => failure)) } });
@@ -305,10 +305,10 @@ describe('GamespaceComponent', () => {
       await user.click(screen.getByRole('button', { name: 'Invite' }));
       await settle();
 
-      // Current behavior.
-      expect(errors).toEqual([failure]);
+      expect(errors).toEqual([]);
       expect(clipboard.copyToClipboard).not.toHaveBeenCalled();
-      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(screen.getByRole('alert')).toHaveTextContent(failure.message);
+      expect(screen.getByRole('button', { name: 'Invite' }).querySelector('[data-icon="share"]')).toBeInTheDocument();
     });
 
     /**

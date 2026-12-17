@@ -23,6 +23,8 @@
 
 </div>
 
+<app-error-div [errors]="errors"></app-error-div>
+
 <ng-container *ngIf="revisions$ | async as revisions">
   <div *ngFor="let rev of revisions" class="d-flex justify-content-between mx-4 mb-2 px-2 text-warning">
     <small *ngIf="template.isLinked">Change parent to {{rev.name}}?</small>

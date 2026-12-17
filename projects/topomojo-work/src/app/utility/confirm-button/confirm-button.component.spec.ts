@@ -109,4 +109,21 @@ describe('ConfirmButtonComponent', () => {
     expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
     expect(screen.getByText('Delete').closest('button')).toBeDisabled();
   });
+
+  /**
+   * Verifies: a button disabled while its confirmation is open stays disabled after Cancel.
+   * Interacts with: the disabled input (set by the host mid-confirmation), the Cancel button.
+   * Data: label "Delete"; disabled goes from false to true after the first click.
+   */
+  it('stays disabled after Cancel when disabled is set during confirmation', async () => {
+    const { fixture, host, user } = await renderConfirm();
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+
+    host.disabled = true;
+    fixture.detectChanges();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
+    expect(screen.getByText('Delete').closest('button')).toBeDisabled();
+  });
 });

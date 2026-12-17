@@ -3,8 +3,8 @@
 
 import { Component, OnInit } from '@angular/core';
 import { faSearch, faSortUp, faSortDown, faInfoCircle } from '@fortawesome/free-solid-svg-icons';
-import { BehaviorSubject, Observable } from 'rxjs';
-import { debounceTime, switchMap, tap, map } from 'rxjs/operators';
+import { BehaviorSubject, Observable, of } from 'rxjs';
+import { catchError, debounceTime, switchMap, tap, map } from 'rxjs/operators';
 import { Search, Vm, VmStateEnum } from '../../api/gen/models';
 import { VmService } from '../../api/vm.service';
 
@@ -23,6 +23,7 @@ export class VmBrowserComponent implements OnInit {
   source$: Observable<VmWithParsedGroup[]>;
   source: VmWithParsedGroup[] = [];
   search: Search = { term: '', take: 100 };
+  loadFailed = false;
 
   faSearch = faSearch;
   faSortUp = faSortUp;
@@ -36,7 +37,14 @@ export class VmBrowserComponent implements OnInit {
   constructor(private api: VmService) {
     this.source$ = this.refresh$.pipe(
       debounceTime(300),
-      switchMap(() => this.api.list('')),
+      // Caught per load, so a failed load shows an empty list and the next search loads again.
+      switchMap(() => this.api.list('').pipe(
+        tap(() => this.loadFailed = false),
+        catchError(() => {
+          this.loadFailed = true;
+          return of([] as Vm[]);
+        })
+      )),
       map(vms => this.filterVms(vms, this.search.term)),
       map(vms => vms.map(vm => ({
         ...vm,

@@ -37,7 +37,7 @@ export class WorkspaceBrowserComponent implements OnInit {
   selected: WorkspaceSummary[] = [];
   viewed: WorkspaceSummary | undefined = undefined;
   viewChange$ = new BehaviorSubject<WorkspaceSummary | undefined>(this.viewed);
-  uploaded$: Observable<string[]>;
+  uploaded$: Observable<string[] | null>;
   upload$ = new Subject<File[]>();
   detail$: Observable<Workspace>;
   search: Search = { term: '', skip: 0, take: 100 };
@@ -81,10 +81,15 @@ export class WorkspaceBrowserComponent implements OnInit {
     );
 
     this.uploaded$ = this.upload$.pipe(
+      tap(() => (this.error_msg = '')),
       switchMap(f => api.uploadWorkspaces(f as File[]).pipe(
-        catchError(e => of(e))
+        catchError(e => {
+          this.error_msg = e.error?.message || `Upload failed (HTTP ${e.status}).`;
+          // Clears the results of an earlier upload.
+          return of(null);
+        })
       )),
-      tap(r => this.refresh$.next(true))
+      tap(r => { if (r) { this.refresh$.next(true); } })
     );
 
     this.detail$ = this.viewChange$.pipe(

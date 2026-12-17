@@ -98,7 +98,8 @@ export class WorkspacePlayerComponent implements OnInit, OnChanges, AfterViewIni
     this.api.delete(id).pipe(
       finalize(() => this.launching = false)
     ).subscribe(
-      () => this.id$.next(this.summary.id)
+      () => this.id$.next(this.summary.id),
+      err => this.errors.push(err)
     );
   }
 

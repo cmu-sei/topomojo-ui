@@ -68,6 +68,7 @@
 
   <!-- display workspace cards -->
   <ng-container *ngIf="mode === 'workspace'">
+    <div *ngIf="workspaceListFailed" class="text-danger small my-2">The workspace list could not be loaded.</div>
     <ng-container *ngFor="let ws of workspaces | async">
       <app-workspace-card
         [workspace]="ws"
@@ -79,6 +80,7 @@
 
   <!-- display gamespace cards -->
   <ng-container *ngIf="mode === 'gamespace'">
+    <div *ngIf="gamespaceListFailed" class="text-danger small my-2">The gamespace list could not be loaded.</div>
     <ng-container *ngFor="let g of gamespaces | async">
       <app-gamespace-card
         [gamespace]="g"

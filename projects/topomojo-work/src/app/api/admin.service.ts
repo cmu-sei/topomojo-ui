@@ -59,10 +59,6 @@ export class AdminService extends GeneratedAdminService {
        protected conf: ApiSettings
     ) { super(http, conf); }
 
-    public export(ids: Array<number>): Observable<Array<string>> {
-        return this.http.post<Array<string>>(this.conf.api + '/admin/export', ids);
-    }
-
     public getTheme(): Observable<ThemeInfo> {
         return this.http.get<ThemeInfo>(this.conf.api + '/theme');
     }

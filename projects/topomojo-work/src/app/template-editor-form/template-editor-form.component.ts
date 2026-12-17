@@ -3,8 +3,8 @@
 
 import { AfterViewInit, Component, Input, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { UntypedFormGroup, NgForm } from '@angular/forms';
-import { Subscription } from 'rxjs';
-import { filter, switchMap } from 'rxjs/operators';
+import { EMPTY, Subscription } from 'rxjs';
+import { catchError, filter, switchMap } from 'rxjs/operators';
 import { ChangedTemplate, IsoFile, Template } from '../api/gen/models';
 import { TemplateService } from '../api/template.service';
 import { faUnlink, faToggleOff, faToggleOn, faTimes, faLink, faInfoCircle } from '@fortawesome/free-solid-svg-icons';
@@ -20,6 +20,7 @@ export class TemplateEditorFormComponent implements OnInit, AfterViewInit, OnDes
   @Input() template!: Template;
   @ViewChild(NgForm) form!: UntypedFormGroup;
   private sub!: Subscription;
+  errors: any[] = [];
 
   faLink = faLink;
   faUnlink = faUnlink;
@@ -40,7 +41,13 @@ export class TemplateEditorFormComponent implements OnInit, AfterViewInit, OnDes
     this.sub = this.form.valueChanges.pipe(
       // tap(f => console.log(f)),
       filter(f => !this.form.pristine && (this.form.valid || false)),
-      switchMap(f => this.api.update(f as ChangedTemplate))
+      // Caught per save, so a failed save is shown and later edits still save.
+      switchMap(f => this.api.update(f as ChangedTemplate).pipe(
+        catchError(err => {
+          this.errors.push(err);
+          return EMPTY;
+        })
+      ))
     ).subscribe();
   }
 

@@ -7,6 +7,7 @@ import { By } from '@angular/platform-browser';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { screen, within } from '@testing-library/angular';
 import userEvent from '@testing-library/user-event';
+import { AlertModule } from 'ngx-bootstrap/alert';
 import { TooltipModule } from 'ngx-bootstrap/tooltip';
 import { BehaviorSubject, Observable, of, throwError } from 'rxjs';
 import { GamespaceService } from '../../api/gamespace.service';
@@ -15,8 +16,10 @@ import { VmService } from '../../api/vm.service';
 import { ApiStub } from '../../test-utils/api-stub';
 import { captureUnhandledRxErrors, flush } from '../../test-utils/unhandled-rx-errors';
 import { renderComponent } from '../../test-utils/render-component';
+import { CamelspacePipe } from '../../utility/camelspace.pipe';
 import { ConfirmButtonComponent } from '../../utility/confirm-button/confirm-button.component';
 import { CountdownPipe } from '../../utility/countdown.pipe';
+import { ErrorDivComponent } from '../../utility/error-div/error-div.component';
 import { UntagPipe } from '../../utility/untag.pipe';
 import { GamespaceBrowserComponent } from './gamespace-browser.component';
 
@@ -114,8 +117,8 @@ describe('GamespaceBrowserComponent', () => {
       list: vi.fn((_filter: string) => of(vms)),
     } satisfies ApiStub<VmService>;
     const result = await renderComponent(GamespaceBrowserComponent, {
-      declarations: [PagerStub, VmControllerStub, GamespaceDetailStub, ConfirmButtonComponent, CountdownPipe, UntagPipe],
-      imports: [FontAwesomeModule, TooltipModule],
+      declarations: [PagerStub, VmControllerStub, GamespaceDetailStub, ConfirmButtonComponent, CountdownPipe, UntagPipe, ErrorDivComponent, CamelspacePipe],
+      imports: [FontAwesomeModule, TooltipModule, AlertModule],
       componentInputs: { fullAdminView: options.fullAdminView ?? true },
       providers: [
         { provide: GamespaceService, useValue: gamespaceApi },
@@ -450,14 +453,14 @@ describe('GamespaceBrowserComponent', () => {
   });
 
   /**
-   * Verifies: a failed favorite request puts the star back and the error escapes with no handler (current behavior).
-   * Interacts with: GamespaceService.favoriteGamespace (fails), captureUnhandledRxErrors.
+   * Verifies: a failed favorite request puts the star back and shows the error.
+   * Interacts with: GamespaceService.favoriteGamespace (fails), the real ErrorDivComponent, captureUnhandledRxErrors.
    * Data: aaaaaaaa starred; the request fails with a 500.
    */
-  it('restores the star and leaves the error unhandled when favoriting fails (current behavior)', async () => {
+  it('restores the star and shows the error when favoriting fails', async () => {
     const errors = captureUnhandledRxErrors();
-    const failure = new Error('500');
-    const { fixture, user, container } = await renderBrowser({ favorite: () => throwError(() => failure) });
+    const { fixture, user, container } = await renderBrowser({ favorite: () => throwError(() => new Error('The favorite failed.')) });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 
     await user.click(within(rows(container)[1]).getByRole('button', { name: 'Favorite gamespace' }));
     await flush();
@@ -465,7 +468,7 @@ describe('GamespaceBrowserComponent', () => {
 
     expect(screen.getAllByRole('button', { name: 'Favorite gamespace' })).toHaveLength(3);
     expect(ids(container)).toEqual(['bbbbbbbb', 'aaaaaaaa', 'cccccccc']);
-    // Current behavior.
-    expect(errors).toEqual([failure]);
+    expect(errors).toEqual([]);
+    expect(screen.getByRole('alert')).toHaveTextContent('The favorite failed.');
   });
 });

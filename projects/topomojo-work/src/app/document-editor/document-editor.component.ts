@@ -69,6 +69,11 @@ export class DocumentEditorComponent implements OnInit, OnChanges, AfterViewInit
   private editorWriteable$ = new Subject<boolean>();
   private editing = false;
   private applyingRemoteEdits = false;
+  // The document in the editor, and whether the next one is loading.
+  private loadedId?: string;
+  private loading = false;
+  // The document with a local edit no save has confirmed yet.
+  private unsavedId?: string;
   private subs: Subscription[] = [];
 
   constructor(
@@ -81,11 +86,18 @@ export class DocumentEditorComponent implements OnInit, OnChanges, AfterViewInit
       debounceTime(500),
       filter(id => !!id),
       switchMap(id => this.api.getDocument(id).pipe(
-        catchError(err => of(''))
+        catchError(err => of('')),
+        map(text => ({ id, text }))
         )),
-      tap(() => this.resetEditorInfo()),
-      tap(text => this.doctext = text),
-      map(text => ({
+      // A response for a workspace the input has already moved past is dropped: the next load is on its way.
+      filter(({ id }) => id === this.summary.id),
+      tap(({ id }) => {
+        this.resetEditorInfo();
+        this.loadedId = id;
+        this.loading = false;
+      }),
+      tap(({ text }) => this.doctext = text),
+      map(({ text }) => ({
         value: text,
         language: 'markdown'
       }) as NgxEditorModel)
@@ -95,8 +107,15 @@ export class DocumentEditorComponent implements OnInit, OnChanges, AfterViewInit
       this.dirty$.pipe(debounceTime(5000)),
       this.save$
     ).pipe(
-      filter(b => !!b && !this.readOnly),
-      switchMap(() => api.updateDocument(this.summary.id, this.doctext)),
+      filter(b => !!b && !this.readOnly && !!this.loadedId),
+      switchMap(() => {
+        const id = this.loadedId!;
+        const text = this.doctext;
+        return api.updateDocument(id, text).pipe(
+          // Still unsaved if it changed while the save was in flight.
+          tap(() => { if (this.unsavedId === id && this.doctext === text) { this.unsavedId = undefined; } })
+        );
+      }),
       mergeMap(() => timer(0, 4000).pipe(
         map(i => !(i % 2)),
         take(2)
@@ -170,7 +189,9 @@ export class DocumentEditorComponent implements OnInit, OnChanges, AfterViewInit
       ).subscribe(),
 
       this.editorWriteable$.pipe(
-        debounceTime(5000)
+        debounceTime(5000),
+        // An unlock queued before a workspace change would open the previous document.
+        filter(() => !this.loading)
       ).subscribe(() => {
         this.readOnly = false;
         this.editor.updateOptions({ readOnly: false });
@@ -184,6 +205,7 @@ export class DocumentEditorComponent implements OnInit, OnChanges, AfterViewInit
   }
 
   ngOnDestroy(): void {
+    this.saveUnsaved();
     this.hub.cursorChanged([]);
     this.subs.forEach(s => s.unsubscribe());
   }
@@ -194,7 +216,22 @@ export class DocumentEditorComponent implements OnInit, OnChanges, AfterViewInit
   }
 
   ngOnChanges(changes: SimpleChanges): void {
+    this.saveUnsaved();
+    // The editor still shows the previous document until the next one loads, so lock it now.
+    this.loading = true;
+    this.readOnly = true;
+    this.editor?.updateOptions({ readOnly: true });
     this.docid$.next(changes.summary.currentValue.id);
+  }
+
+  // Saves an edit the autosave hasn't sent yet, before another document loads or the editor closes. The editor
+  // still holds that document, collaborators' edits included.
+  private saveUnsaved(): void {
+    if (!this.unsavedId) { return; }
+    const id = this.unsavedId;
+    this.unsavedId = undefined;
+    this.dirty$.next(false);
+    this.api.updateDocument(id, this.doctext).subscribe();
   }
 
   insertImage(text: string): void {
@@ -241,6 +278,8 @@ export class DocumentEditorComponent implements OnInit, OnChanges, AfterViewInit
       if (event.isFlush || this.applyingRemoteEdits) {
         return;
       }
+
+      this.unsavedId = this.loadedId;
 
       // this.emitLocalChange(event);
       this.edits$.next({

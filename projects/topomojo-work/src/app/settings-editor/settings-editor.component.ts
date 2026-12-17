@@ -4,8 +4,8 @@
 import { Component, Input, OnChanges, OnInit, SimpleChanges } from '@angular/core';
 import { UntypedFormBuilder, UntypedFormGroup, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
-import { timer } from 'rxjs';
-import { filter, finalize, switchMap } from 'rxjs/operators';
+import { EMPTY, timer } from 'rxjs';
+import { catchError, filter, finalize, switchMap } from 'rxjs/operators';
 import { ChangedWorkspace, Workspace, Worker } from '../api/gen/models';
 import { WorkspaceService } from '../api/workspace.service';
 import { ClipboardService } from '../clipboard.service';
@@ -60,17 +60,21 @@ export class SettingsEditorComponent implements OnInit, OnChanges {
             ...(raw as any),
             durationMinutes: Number(raw.durationMinutes) || 0
           };
-          return this.api.update(payload);
+          // Caught per save, so a failed save is listed and later edits still save.
+          return this.api.update(payload).pipe(
+            catchError(err => {
+              this.errors.push(err);
+              return EMPTY;
+            })
+          );
         })
       )
-      .subscribe({
-        next: () =>
-          this.mapToWorkspace({
-            ...(this.form.value as any),
-            durationMinutes: Number(this.form.value.durationMinutes) || 0
-          }),
-        error: err => this.errors.push(err)
-      });
+      .subscribe(() =>
+        this.mapToWorkspace({
+          ...(this.form.value as any),
+          durationMinutes: Number(this.form.value.durationMinutes) || 0
+        })
+      );
   }
 
   ngOnChanges(changes: SimpleChanges): void {
@@ -107,22 +111,28 @@ export class SettingsEditorComponent implements OnInit, OnChanges {
     this.api
       .generateInvitation(this.workspace.id)
       .pipe(finalize(() => {}))
-      .subscribe(result => {
-        this.inviteUrl = this.config.externalUrl(`/topo/${this.workspace.id}/invite/${result.code}`);
-        this.clipboard.copyToClipboard(this.inviteUrl);
-        this.copiedInvite = true;
-        timer(4000).subscribe(() => {
-          this.copiedInvite = false;
-        });
+      .subscribe({
+        next: result => {
+          this.inviteUrl = this.config.externalUrl(`/topo/${this.workspace.id}/invite/${result.code}`);
+          this.clipboard.copyToClipboard(this.inviteUrl);
+          this.copiedInvite = true;
+          timer(4000).subscribe(() => {
+            this.copiedInvite = false;
+          });
+        },
+        error: err => this.errors.push(err)
       });
   }
 
   delist(worker: Worker): void {
-    this.api.deleteWorker(worker).subscribe(() => {
-      const index = (this.workspace.workers || []).findIndex(w => w.subjectId === worker.subjectId);
-      if (index >= 0) {
-        this.workspace.workers?.splice(index, 1);
-      }
+    this.api.deleteWorker(worker).subscribe({
+      next: () => {
+        const index = (this.workspace.workers || []).findIndex(w => w.subjectId === worker.subjectId);
+        if (index >= 0) {
+          this.workspace.workers?.splice(index, 1);
+        }
+      },
+      error: err => this.errors.push(err)
     });
   }
 

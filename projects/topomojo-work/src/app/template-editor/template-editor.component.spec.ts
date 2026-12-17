@@ -10,6 +10,7 @@ import userEvent from '@testing-library/user-event';
 import { Observable, of, Subject, throwError } from 'rxjs';
 import { delay } from 'rxjs/operators';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
+import { AlertModule } from 'ngx-bootstrap/alert';
 import { ButtonsModule } from 'ngx-bootstrap/buttons';
 import { TooltipModule } from 'ngx-bootstrap/tooltip';
 import { Template, TemplateSummary, Vm } from '../api/gen/models';
@@ -17,7 +18,9 @@ import { TemplateService } from '../api/template.service';
 import { ApiStub } from '../test-utils/api-stub';
 import { renderComponent } from '../test-utils/render-component';
 import { captureUnhandledRxErrors, flush } from '../test-utils/unhandled-rx-errors';
+import { CamelspacePipe } from '../utility/camelspace.pipe';
 import { ConfirmButtonComponent } from '../utility/confirm-button/confirm-button.component';
+import { ErrorDivComponent } from '../utility/error-div/error-div.component';
 import { VmControllerComponent } from '../utility/vm-controller/vm-controller.component';
 import { TemplateEditorComponent } from './template-editor.component';
 
@@ -65,8 +68,8 @@ describe('TemplateEditorComponent', () => {
     const deleted = vi.fn();
     const user = userEvent.setup();
     const result = await renderComponent(TemplateEditorComponent, {
-      declarations: [VmControllerStub, TemplateEditorFormStub, ConfirmButtonComponent],
-      imports: [FontAwesomeModule, ButtonsModule, TooltipModule],
+      declarations: [VmControllerStub, TemplateEditorFormStub, ConfirmButtonComponent, ErrorDivComponent, CamelspacePipe],
+      imports: [FontAwesomeModule, ButtonsModule, TooltipModule, AlertModule],
       componentInputs: { template: options.template ?? template() },
       providers: [{ provide: TemplateService, useValue: templateApi }],
       on: { deleted },
@@ -259,28 +262,28 @@ describe('TemplateEditorComponent', () => {
   });
 
   /**
-   * Verifies: a failed unlink, relink or delete changes nothing on screen, emits nothing, and the error escapes the subscription with no message to the user (current behavior).
-   * Interacts with: TemplateService (unlink, relink, delete fail in turn), captureUnhandledRxErrors, real ConfirmButtonComponent.
+   * Verifies: a failed unlink, relink or delete shows its error, changes nothing else on screen and emits nothing.
+   * Interacts with: TemplateService (unlink, relink, delete fail in turn), the real ErrorDivComponent, captureUnhandledRxErrors, real ConfirmButtonComponent.
    * Data: per row, the action's request fails with a 409; the template is linked, editing, with sibling kali-2026.
    */
   it.each([
     { action: 'unlink', button: 'Unlink' },
     { action: 'relink', button: 'Resolve' },
     { action: 'delete', button: 'Delete Template' },
-  ] as const)('lets a failed $action error escape', async ({ action, button }) => {
+  ] as const)('shows a failed $action', async ({ action, button }) => {
     const { fixture, templateApi, deleted, user } = await renderEditor({ siblings: [{ id: 'tm-2', name: 'kali-2026', workspaceId: 'ws-9' }] });
     const errors = captureUnhandledRxErrors();
-    const failure = new Error('409');
-    templateApi[action].mockReturnValue(throwError(() => failure));
+    templateApi[action].mockReturnValue(throwError(() => new Error(`The ${action} failed.`)));
     await user.click(screen.getByRole('button', { name: 'toggle edit' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: button }));
     await user.click(screen.getByRole('button', { name: 'Confirm' }));
     await flush();
     fixture.detectChanges();
 
-    // Current behavior.
-    expect(errors).toEqual([failure]);
+    expect(errors).toEqual([]);
+    expect(screen.getByRole('alert')).toHaveTextContent(`The ${action} failed.`);
     expect(deleted).not.toHaveBeenCalled();
     expect(screen.getByText('kali-2025')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Unlink' })).toBeInTheDocument();
