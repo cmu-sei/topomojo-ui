@@ -5,15 +5,13 @@
     "outDir": "../../out-tsc/spec",
     "resolveJsonModule": true,
     "esModuleInterop": true,
-    "types": [
-      "jasmine"
-    ]
+    "types": ["node"]
   },
-  "files": [
-    "src/test.ts"
-  ],
+  "files": ["src/app/app.module.ts"],
   "include": [
     "src/**/*.spec.ts",
-    "src/**/*.d.ts"
+    "src/**/*.d.ts",
+    "src/test-setup.ts",
+    "src/app/test-utils/**/*.ts"
   ]
 }
