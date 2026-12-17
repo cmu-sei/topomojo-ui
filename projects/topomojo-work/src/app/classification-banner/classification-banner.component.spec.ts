@@ -43,6 +43,10 @@ describe('ClassificationBannerComponent', () => {
           tb.overrideComponent(ComnHeaderBarComponent, {
             add: { providers: [{ provide: DOCUMENT, useValue: { defaultView: view } }] }
           });
+          // Recompiles the banner too. Its compiled template keeps the header bar's definition from
+          // the first render in this worker (the AppModule test renders the real banner), so without
+          // this the override above never reaches the header bar.
+          tb.overrideComponent(ClassificationBannerComponent, { set: { imports: [ComnHeaderBarComponent] } });
         }
       },
     });
