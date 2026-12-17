@@ -45,7 +45,7 @@
   },
   "devDependencies": {
     "@angular/build": "^21.2.31",
-    "@angular/cli": "^21.2.31",
+    "@angular/cli": "^22.3.2",
     "@angular/compiler-cli": "^21.2.26",
     "@testing-library/angular": "^19.6.0",
     "@testing-library/dom": "^10.4.2",
