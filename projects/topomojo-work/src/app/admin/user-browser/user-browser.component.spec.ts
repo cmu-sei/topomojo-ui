@@ -7,7 +7,6 @@ import { By } from '@angular/platform-browser';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { screen, within } from '@testing-library/angular';
 import userEvent from '@testing-library/user-event';
-import { AlertModule } from 'ngx-bootstrap/alert';
 import { ButtonsModule } from 'ngx-bootstrap/buttons';
 import { TooltipModule } from 'ngx-bootstrap/tooltip';
 import { of } from 'rxjs';
@@ -68,7 +67,7 @@ describe('UserBrowserComponent', () => {
     } satisfies ApiStub<ProfileService>;
     const result = await renderComponent(UserBrowserComponent, {
       declarations: [PagerStub, ApikeysStub, UserRoleBadgeStub, ClipspanComponent, ConfirmButtonComponent, ShortDatePipe],
-      imports: [FontAwesomeModule, AlertModule, ButtonsModule, TooltipModule],
+      imports: [FontAwesomeModule, ButtonsModule, TooltipModule],
       providers: [{ provide: ProfileService, useValue: profileApi }],
     });
     await settle(result.fixture);
@@ -161,34 +160,19 @@ describe('UserBrowserComponent', () => {
   });
 
   /**
-   * Verifies: an administrator with a service account client id gets the warning about service accounts.
-   * Interacts with: the role and serviceAccountClientId fields, ngx-bootstrap alert.
+   * Verifies: an administrator service account opens without a warning about its role.
+   * Interacts with: the role and serviceAccountClientId fields.
    * Data: an administrator service account.
    */
-  it('warns about an administrator with a service account', async () => {
+  it('opens an administrator service account without a warning', async () => {
     const { fixture, user, container } = await renderUsers(() => [
       apiUser({ id: 'u-svc', name: 'svc', role: 'administrator', appRole: 'administrator', serviceAccountClientId: 'svc-client' }),
     ]);
 
     const svc = await open(container, 'svc', user, fixture);
 
-    expect(within(svc).getByRole('alert')).toHaveTextContent('configured as an administrator and has a service account client ID');
-  });
-
-  /**
-   * Verifies: no service account warning shows for an administrator without a client id, nor for an
-   * observer service account.
-   * Interacts with: the role and serviceAccountClientId fields.
-   * Data: Ada (administrator, no client id) and grader-bot (observer with a client id).
-   */
-  it('does not warn about an administrator without a service account or an observer service account', async () => {
-    const { fixture, user, container } = await renderUsers();
-
-    const ada = await open(container, 'Ada', user, fixture);
-    expect(within(ada).queryByRole('alert')).not.toBeInTheDocument();
-
-    const bot = await open(container, 'grader-bot', user, fixture);
-    expect(within(bot).queryByRole('alert')).not.toBeInTheDocument();
+    expect(within(svc).getByLabelText('Service Account Client Id')).toHaveValue('svc-client');
+    expect(within(svc).queryByRole('alert')).not.toBeInTheDocument();
   });
 
   /**

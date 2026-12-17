@@ -188,18 +188,6 @@
   </div>
 
   <div *ngIf="viewed === user" class="col-12">
-    @if (user.role === 'administrator' && user.serviceAccountClientId)
-    {
-      <alert type="danger" [dismissible]="true">
-        <strong>NOTE:</strong>
-        <div>
-          This user is currently configured as an administrator and has a service account client ID. For security reasons,
-          this is generally <strong>not advisable</strong>. We recommend that service account users have the
-          <strong>Observer</strong> role at maximum.
-        </div>
-      </alert>
-    }
-
     <div class="form-group bg-light">
       <label class="d-block mb-0 d-flex align-items-center" for="role-input">
         Role
@@ -311,7 +299,7 @@
       >
       <div>
         <small class="text-muted">
-          Enables client credentials auth for automation/API use. Avoid combining with Admin where possible.
+          Enables client credentials auth for automation/API use. An application that registers gamespaces for other players needs the Administrator role.
         </small>
       </div>
     </div>
