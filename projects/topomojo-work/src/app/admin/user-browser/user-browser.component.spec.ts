@@ -160,6 +160,22 @@ describe('UserBrowserComponent', () => {
   });
 
   /**
+   * Verifies: an administrator service account opens to its settings without the old role warning.
+   * Interacts with: the role and serviceAccountClientId fields.
+   * Data: an administrator service account.
+   */
+  it('opens an administrator service account without the role warning', async () => {
+    const { fixture, user, container } = await renderUsers(() => [
+      apiUser({ id: 'u-svc', name: 'svc', role: 'administrator', appRole: 'administrator', serviceAccountClientId: 'svc-client' }),
+    ]);
+
+    const svc = await open(container, 'svc', user, fixture);
+
+    expect(within(svc).getByLabelText('Service Account Client Id')).toHaveValue('svc-client');
+    expect(within(svc).queryByText(/not advisable/)).not.toBeInTheDocument();
+  });
+
+  /**
    * Verifies: choosing a role saves the user with that role and reloads the list.
    * Interacts with: the ngx-bootstrap btnRadio role group, ProfileService.update, ProfileService.list.
    * Data: Cy (creator) made an observer.
